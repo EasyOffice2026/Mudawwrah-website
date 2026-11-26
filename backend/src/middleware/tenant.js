@@ -24,13 +24,18 @@ const byDomain = (host) => publicCache.remember(`domain:${host}`, () => prisma.t
 /**
  * Resolves the restaurant this request belongs to, in priority order:
  *
- *   1. custom domain          order.pizzaco.com          (paid tier)
- *   2. subdomain              pizzaco.platform.com
- *   3. X-Tenant header        sent by the SPA from /r/:slug
- *   4. ?tenant= query param   convenient for curl and demos
+ *   1. X-Tenant header        sent by the SPA from /r/:slug, when that slug is a restaurant
+ *   2. ?tenant= query param   convenient for curl and demos
+ *   3. custom domain          order.pizzaco.com          (paid tier)
+ *   4. subdomain              pizzaco.platform.com
  *
- * Host-based resolution is listed first so that moving a restaurant onto its
- * own domain later needs no code change.
+ * The slug in the address comes first because it is what the person sees and typed: www.madawarah.com is one
+ * restaurant's own domain and also where the platform console lives, and a new restaurant with no domain of its
+ * own is opened there as /r/<its slug>. With the domain first, that address showed the domain's restaurant instead,
+ * and a Super Admin who signed in there was changing the wrong restaurant under the new one's name.
+ *
+ * The domain still decides whenever the address names no restaurant (the bare domain, /admin, /track/...), which
+ * is how a restaurant's own domain opens its own site with no code change, and when the slug is not a restaurant.
  *
  * The host itself comes from X-Storefront-Host ahead of the raw HTTP Host
  * header. The frontend calls this API cross-origin — a different host than
@@ -45,9 +50,10 @@ export const resolveTenant = async (req, res, next) => {
     const host = String(
       req.headers['x-storefront-host'] || req.headers['x-forwarded-host'] || req.headers.host || '',
     ).split(':')[0];
-    let tenant = null;
+    const explicit = req.headers['x-tenant'] || req.query.tenant;
+    let tenant = explicit ? await bySlug(String(explicit)) : null;
 
-    if (host) {
+    if (!tenant && host) {
       for (const candidate of domainCandidates(host)) {
         tenant = await byDomain(candidate);
         if (tenant) break;
@@ -57,9 +63,6 @@ export const resolveTenant = async (req, res, next) => {
         if (rest.length >= 2 && !RESERVED_SUBDOMAINS.has(sub)) tenant = await bySlug(sub);
       }
     }
-
-    const explicit = req.headers['x-tenant'] || req.query.tenant;
-    if (!tenant && explicit) tenant = await bySlug(String(explicit));
 
     req.tenant = tenant;
     runWithTenant(tenant, () => next());
