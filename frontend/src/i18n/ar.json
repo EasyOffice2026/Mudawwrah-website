@@ -162,6 +162,9 @@
     "selectPayment": "اختر طريقة الدفع",
     "amex": "أمريكان إكسبريس",
     "amexHint": "بطاقة أمريكان إكسبريس",
+    "knetOnDelivery": "كي نت عند الاستلام",
+    "cardOnDelivery": "بطاقة عند الاستلام",
+    "onDeliveryHint": "ادفع عند استلام طلبك",
     "trackOnMap": "تتبّع طلبك"
   },
   "admin": {

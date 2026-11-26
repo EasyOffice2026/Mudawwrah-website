@@ -7,18 +7,24 @@
  */
 const KNOWN = ['KNET', 'CARD', 'APPLE_PAY', 'CASH'];
 
-export const offeredPayments = (setting, { applePay = false } = {}) =>
+/**
+ * `online` says whether the restaurant takes payment on a payment page (the default, as before). Without one,
+ * KNET and card are paid on the driver's machine, and Apple Pay has nowhere to be paid at all.
+ */
+export const offeredPayments = (setting, { applePay = false, online = true } = {}) =>
   String(setting || 'KNET,CARD')
     .split(',')
     .map((method) => method.trim().toUpperCase())
     .filter((method, index, all) => KNOWN.includes(method) && all.indexOf(method) === index)
-    .filter((method) => method !== 'APPLE_PAY' || applePay);
+    .filter((method) => method !== 'APPLE_PAY' || (applePay && online));
 
 /**
  * The choices shown at checkout, as on the payment page: a card is offered twice, as "Credit Card" (Visa,
  * Mastercard) and "American Express". Both are paid through the same card form, so both are a CARD order.
+ * A restaurant with no payment page has no card form: there a card is one choice, paid on delivery.
  */
-export const paymentChoices = (methods) => methods.flatMap((method) => (method === 'CARD' ? ['CARD', 'AMEX'] : [method]));
+export const paymentChoices = (methods, { online = true } = {}) =>
+  methods.flatMap((method) => (method === 'CARD' && online ? ['CARD', 'AMEX'] : [method]));
 
 /** The order's payment method for a checkout choice. */
 export const methodOfChoice = (choice) => (choice === 'AMEX' ? 'CARD' : choice);

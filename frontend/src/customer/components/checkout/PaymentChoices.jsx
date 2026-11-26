@@ -5,11 +5,13 @@ import PaymentLogos from '../PaymentLogos.jsx';
  * "Select payment method", laid out as on the payment page itself: KNET, Credit Card (Visa, Mastercard), American
  * Express, Apple Pay, each with its logos. `choices` are what the restaurant offers on this device.
  */
-export default function PaymentChoices({ choices, current, onChoose }) {
+export default function PaymentChoices({ choices, current, onChoose, online = true }) {
   const { t } = useTranslation();
+  // With no payment page, KNET and card are paid on the driver's machine, and the wording has to say so:
+  // "Credit Card" alone reads as paying now.
   const text = {
-    KNET: [t('checkout.knet'), t('checkout.knetHint')],
-    CARD: [t('checkout.card'), t('checkout.cardHint')],
+    KNET: online ? [t('checkout.knet'), t('checkout.knetHint')] : [t('checkout.knetOnDelivery'), t('checkout.onDeliveryHint')],
+    CARD: online ? [t('checkout.card'), t('checkout.cardHint')] : [t('checkout.cardOnDelivery'), t('checkout.onDeliveryHint')],
     AMEX: [t('checkout.amex'), t('checkout.amexHint')],
     APPLE_PAY: [t('checkout.applePay'), t('checkout.applePayHint')],
     CASH: [t('checkout.cash'), ''],
@@ -24,6 +26,7 @@ export default function PaymentChoices({ choices, current, onChoose }) {
           return (
             <label
               key={choice}
+              data-testid={`pay-${choice}`}
               className={`flex min-h-[62px] cursor-pointer items-center gap-3.5 rounded-lg border bg-white px-4 py-2.5 transition-colors ${
                 selected ? 'border-brand' : 'border-[#e3e3e3]'
               }`}
