@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildPosOrder, nextStatus } from '../src/services/posService.js';
+import { buildPosOrder, nextStatus, posPhone } from '../src/services/posService.js';
 
 const order = {
   id: '0b6c3a52-7a43-4d8e-9a39-2f1c0e1e4d11',
@@ -53,4 +53,12 @@ test('POS kitchen progress becomes the website status', () => {
   assert.equal(nextStatus(order, { status: 'done', paid: true }), 'READY');
   assert.equal(nextStatus({ orderType: 'PICKUP' }, { status: 'done', paid: true }), 'DELIVERED');
   assert.equal(nextStatus(order, { status: 'cancelled' }), 'CANCELLED');
+});
+
+test('phones go to the POS in international form', () => {
+  assert.equal(posPhone('51414302'), '+96551414302');
+  assert.equal(posPhone('96551414302'), '+96551414302');
+  assert.equal(posPhone('+965 5141 4302'), '+96551414302');
+  assert.equal(posPhone('0096551414302'), '+96551414302');
+  assert.equal(posPhone(''), undefined);
 });

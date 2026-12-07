@@ -165,6 +165,14 @@ export const syncMenu = async () => {
 const inFlight = new Set();
 
 /** The POS order for a website order, given the POS ids of its items and options. Pure, for tests. */
+/** The POS keeps phones in international form; Kuwaiti numbers come in as 8 digits. */
+export const posPhone = (phone) => {
+  const digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (!digits) return undefined;
+  if (String(phone).trim().startsWith('+') || digits.startsWith('00')) return `+${digits.replace(/^00/, '')}`;
+  return digits.length === 8 ? `+965${digits}` : `+${digits}`;
+};
+
 export const buildPosOrder = (order, posItem, posOption) => {
   const posBranchId = order.branch?.posBranchId;
   if (!posBranchId) throw new Error(`No POS branch mapped for ${order.branch?.nameEn || 'this order'}`);
@@ -179,7 +187,7 @@ export const buildPosOrder = (order, posItem, posOption) => {
     branchId: posBranchId,
     type: order.orderType === 'DELIVERY' ? 'delivery' : 'takeaway',
     reference: order.orderNumber.slice(0, 40),
-    customer: { name: order.customerName?.slice(0, 80) || undefined, phone: order.customerPhone },
+    customer: { name: order.customerName?.slice(0, 80) || undefined, phone: posPhone(order.customerPhone) },
     ...(order.orderType === 'DELIVERY' ? { address: address.slice(0, 300) || 'See the website order' } : {}),
     ...(note ? { note } : {}),
     lines: order.items.map((line) => ({
