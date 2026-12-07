@@ -209,6 +209,8 @@ model Category {
   displayStyle String     @default("list") // "list" | "grid"
   displayOrder Int        @default(0)
   isVisible    Boolean    @default(true)
+  /// The POS category this one mirrors; set by the POS menu sync (the POS menu is the master).
+  posCategoryId String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   items        MenuItem[]
@@ -240,6 +242,8 @@ model MenuItem {
   isCustomizable Boolean               @default(false)
   /// Matching product in Foodics; items without one cannot be pushed to the POS.
   foodicsProductId String?
+  /// The POS item this one mirrors; orders for it go to the POS.
+  posItemId        String?
   /// Per-serving nutrition, surfaced under the item name like a health menu.
   calories       Int?
   protein        Int?
@@ -274,6 +278,7 @@ model CustomizationOption {
   maxSelect    Int      @default(1)
   displayOrder Int      @default(0)
   foodicsModifierOptionId String?
+  posModifierId String?
 
   @@index([imageId])
 }
@@ -302,6 +307,8 @@ model Order {
   /// failed so staff can see it on the ticket and retry.
   foodicsOrderId  String?
   foodicsError    String?
+  posOrderId      String?
+  posError        String?
   /// When the order first reached each step, so reports can measure how long
   /// the kitchen and the rider take. Set once; never moved by a later change.
   confirmedAt      DateTime?
@@ -388,6 +395,7 @@ model Order {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, paidAt])
   @@index([tenantId, customerPhone])
+  @@index([posOrderId])
 }
 
 model OrderFeedback {
@@ -501,6 +509,8 @@ model PickupLocation {
   /// The Foodics branch this branch's orders are pushed to. Null falls back to
   /// the restaurant-wide Tenant.foodicsBranchId.
   foodicsBranchId String?
+  /// The POS branch this branch's orders go to.
+  posBranchId     String?
   /// Starts this branch's order numbers (SAB20261006-0001), so each branch
   /// counts its own orders. Null derives one from the name.
   orderCode       String?

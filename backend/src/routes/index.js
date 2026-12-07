@@ -11,6 +11,8 @@ import * as drivers from '../controllers/driverController.js';
 import * as feedback from '../controllers/feedbackController.js';
 import * as menuImport from '../controllers/menuImportController.js';
 import * as foodics from '../controllers/foodicsController.js';
+import * as posLink from '../controllers/posController.js';
+import { signIn as erpSignIn } from '../services/ssoService.js';
 import * as items from '../controllers/itemController.js';
 import * as media from '../controllers/mediaController.js';
 import * as orders from '../controllers/orderController.js';
@@ -253,6 +255,11 @@ scoped.get('/foodics/settings', requireAdmin, h(foodics.getSettings));
 scoped.put('/foodics/settings', requireAdmin, h(foodics.updateSettings));
 scoped.get('/foodics/branches', requireAdmin, h(foodics.branches));
 scoped.post('/orders/:id/foodics', requireOrderDesk, h(foodics.pushOrder));
+// Our POS: its menu is the master, and orders go to its kitchen (services/posService.js).
+scoped.post('/auth/erp-sso', loginLimit, h(async (req, res) => res.json(await erpSignIn(req.body?.ticket))));
+scoped.get('/pos/status', requireAdmin, h(posLink.status));
+scoped.post('/pos/sync-menu', requireAdmin, h(posLink.syncMenu));
+scoped.post('/orders/:id/pos', requireOrderDesk, h(posLink.pushOrder));
 
 // Payment gateway callbacks
 router.get('/payments/mock/pay', h(payments.mockPay));

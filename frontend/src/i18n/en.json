@@ -587,7 +587,10 @@
       "remove": "Remove branch",
       "confirmRemove": "Remove {{name}}? Past orders keep their record of it.",
       "thisBranch": "this branch",
-      "ownerOnly": "Only the owner can change branches, opening hours and allowed IPs."
+      "ownerOnly": "Only the owner can change branches, opening hours and allowed IPs.",
+      "posBranchId": "POS branch",
+      "posBranchIdHint": "This branch sells the menu of this POS branch, and its orders go to that branch's kitchen.",
+      "posNone": "Not linked"
     },
     "printing": {
       "title": "Printing",
@@ -790,6 +793,15 @@
       "appHint": "On Android, the app keeps sending the location when the phone is locked. In a browser the page must stay open with the screen on.",
       "copy": "Copy",
       "copied": "Copied"
+    },
+    "posSync": {
+      "open": "Sync from POS",
+      "busy": "Syncing…",
+      "done": "Menu updated from the POS: {{categories}} categories, {{items}} items, {{options}} options. {{hidden}} items not on the POS menu were hidden."
+    },
+    "erpSignIn": {
+      "busy": "Signing you in from the Restaurant Management System…",
+      "login": "Sign in with your password"
     }
   },
   "store": {

@@ -173,6 +173,8 @@ export const pickupLocationSchema = z.object({
       z.union([z.literal(''), z.string().regex(/^[A-Z][A-Z0-9]{2,4}$/, 'Order code: 3–5 letters or digits, starting with a letter (e.g. SAB)')]).nullable().optional(),
     )
     .transform((value) => value || null),
+  /// The POS branch this branch's orders go to, and whose menu it sells.
+  posBranchId: z.string().trim().max(64).nullable().optional().transform((value) => value || null),
   /// The Foodics branch this branch's orders go to; empty uses Settings → Foodics.
   foodicsBranchId: z
     .string()

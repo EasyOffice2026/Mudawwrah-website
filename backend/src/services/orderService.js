@@ -4,7 +4,7 @@ import { currentTenant } from '../tenantContext.js';
 import { resolve as resolvePromotion } from './promotionService.js';
 import { acceptedMethods, deliveryFeeFor, orderTotals, priceLines, subtotalOf } from './pricing.js';
 import { getAll as getSettings } from './settingService.js';
-import { pushIfDue as pushToFoodics } from './foodicsService.js';
+import { pushToKitchen, settleIfDelivered } from './posService.js';
 import { nextOrderNumber } from './orderNumber.js';
 import { statusStamp } from './statusTimes.js';
 import { isOpenAt, nextOpening } from './branchHours.js';
@@ -203,7 +203,7 @@ export const create = async (payload) => {
     announce(order.tenantId, order.branchId);
     notifyNewOrder(order, settings).catch((error) => console.error('[whatsapp] new-order notification failed', error));
   }
-  pushToFoodics(order);
+  pushToKitchen(order);
   return order;
 };
 
@@ -361,6 +361,7 @@ export const updateStatus = async (id, status, viewer = null, { cancelReason, ca
   // the change has already been saved above by the time this runs.
   announce(order.tenantId, order.branchId);
   await notifyStatusChange(order).catch((error) => console.error('[whatsapp] status notification failed', error));
+  await settleIfDelivered(order);
   return order;
 };
 

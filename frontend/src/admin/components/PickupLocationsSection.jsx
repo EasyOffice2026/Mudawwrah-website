@@ -118,7 +118,7 @@ const HoursRow = ({ row, onChange }) => {
  * branch's hours are edited together, and a half-saved week is worse than an
  * unsaved one. Only the owner may save; staff see the same card read-only.
  */
-const BranchCard = ({ branch, canEdit, onSaved, onDeleted }) => {
+const BranchCard = ({ branch, canEdit, onSaved, onDeleted, posBranches = [] }) => {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => ({ ...branch, hours: withBreaks(branch.hours) }));
   // Kept exactly as typed, so a half-written line isn't eaten mid-keystroke;
@@ -259,6 +259,26 @@ const BranchCard = ({ branch, canEdit, onSaved, onDeleted }) => {
           <p className="mt-1 text-xs text-gray-500">{t('admin.branches.allowedIpsHint')}</p>
         </div>
 
+        {posBranches.length ? (
+          <div>
+            <label className="label">{t('admin.branches.posBranchId')}</label>
+            <select
+              className="input"
+              value={draft.posBranchId || ''}
+              disabled={!canEdit}
+              onChange={(e) => setDraft({ ...draft, posBranchId: e.target.value || null })}
+            >
+              <option value="">{t('admin.branches.posNone')}</option>
+              {posBranches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-500">{t('admin.branches.posBranchIdHint')}</p>
+          </div>
+        ) : null}
+
         <div>
           <label className="label">{t('admin.branches.foodicsBranchId')}</label>
           <input
@@ -311,6 +331,8 @@ export default function PickupLocationsSection() {
   const [branches, setBranches] = useState(null);
   const [error, setError] = useState(null);
   const [drafts, setDrafts] = useState([]); // not-yet-saved new branches
+  // The branches of our POS, when the POS link is on: each branch here is mapped to one of them.
+  const [posBranches, setPosBranches] = useState([]);
 
   const load = () =>
     api
@@ -320,7 +342,19 @@ export default function PickupLocationsSection() {
 
   useEffect(() => {
     load();
-  }, []);
+    if (canEdit) {
+      api
+        .get('/pos/status')
+        .then(({ data }) =>
+          setPosBranches(
+            (data.brands || []).flatMap((brand) =>
+              brand.branches.map((b) => ({ id: b.id, label: `${brand.name?.en || ''} — ${b.name?.en || ''}` })),
+            ),
+          ),
+        )
+        .catch(() => setPosBranches([]));
+    }
+  }, [canEdit]);
 
   if (branches === null) return <p className="text-sm text-gray-500">{error || t('common.loading')}</p>;
 
@@ -348,6 +382,7 @@ export default function PickupLocationsSection() {
           key={branch.id}
           branch={branch}
           canEdit={canEdit}
+          posBranches={posBranches}
           onSaved={(updated) => setBranches((list) => list.map((b) => (b.id === updated.id ? updated : b)))}
           onDeleted={(id) => setBranches((list) => list.filter((b) => b.id !== id))}
         />
@@ -359,6 +394,7 @@ export default function PickupLocationsSection() {
           key={`draft-${index}`}
           branch={draft}
           canEdit={canEdit}
+          posBranches={posBranches}
           onSaved={(created) => {
             setDrafts((list) => list.filter((_, i) => i !== index));
             setBranches((list) => [...list, created]);

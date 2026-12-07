@@ -6,7 +6,7 @@ import * as payment from '../services/payment/index.js';
 import * as paymentSettings from '../services/paymentSettingsService.js';
 import * as reconcile from '../services/reconcileService.js';
 import { getAll as getSettings } from '../services/settingService.js';
-import { pushIfDue as pushToFoodics } from '../services/foodicsService.js';
+import { pushToKitchen } from '../services/posService.js';
 import { notifyNewOrder, notifyPaymentResult } from '../services/whatsapp/notifications.js';
 
 /**
@@ -39,7 +39,7 @@ const afterPayment = async (result) => {
     await runWithTenant(tenant, () => notifyPaymentResult(result.order, Boolean(result.paid)));
   }
   if (result.paid) {
-    pushToFoodics(result.order);
+    pushToKitchen(result.order);
     if (result.order.channel === 'WEB') tellStaff(result.order).catch((e) => console.error('[payment] staff notice failed', e));
   }
 };
@@ -64,7 +64,7 @@ export const mockPay = async (req, res) => {
   const result = await payment.handleCallback('mock', { paymentId: req.query.ref });
   if (result.paid) {
     await notifyPaymentResult(result.order, true);
-    pushToFoodics(result.order);
+    pushToKitchen(result.order);
   }
   res.send(`Payment recorded for order ${result.order.orderNumber}. You can close this page.`);
 };

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { assertProductionConfig, assertStagingSafety, config } from './config.js';
 import { reportError, startErrorReports } from './services/errorReports.js';
+import { start as startPosLink } from './services/posService.js';
 
 // Stops a public deployment booting on development secrets. No-op in dev.
 assertProductionConfig();
@@ -15,4 +16,5 @@ process.on('unhandledRejection', (reason) => {
 
 createApp().listen(config.port, () => {
   console.log(`Mdawra API listening on http://localhost:${config.port}`);
+  startPosLink();
 });

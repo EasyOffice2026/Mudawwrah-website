@@ -12,6 +12,7 @@ const Banners = lazy(() => import('./admin/pages/Banners.jsx'));
 const Dashboard = lazy(() => import('./admin/pages/Dashboard.jsx'));
 const Feedback = lazy(() => import('./admin/pages/Feedback.jsx'));
 const Login = lazy(() => import('./admin/pages/Login.jsx'));
+const ErpSignIn = lazy(() => import('./admin/pages/ErpSignIn.jsx'));
 const LegalPage = lazy(() => import('./customer/LegalPage.jsx'));
 const MediaLibrary = lazy(() => import('./admin/pages/MediaLibrary.jsx'));
 const MenuManager = lazy(() => import('./admin/pages/MenuManager.jsx'));
@@ -58,6 +59,7 @@ export default function App() {
       <Route path="/r/:slug/driver" element={<DriverPage />} />
       <Route path="/r/:slug/track/:id" element={<TrackOrder />} />
       <Route path="/r/:slug/admin/login" element={<Login />} />
+      <Route path="/r/:slug/admin/sso" element={<ErpSignIn />} />
       <Route path="/r/:slug/admin" element={<AdminLayout />}>
         {/* The order desk: the only pages a branch account can open. */}
         <Route path="orders" element={<Orders />} />

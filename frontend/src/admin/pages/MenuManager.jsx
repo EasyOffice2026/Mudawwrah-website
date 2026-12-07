@@ -40,6 +40,7 @@ export default function MenuManager() {
   const [activeCategoryId, setActiveCategoryId] = useState(null);
   const [categoryForm, setCategoryForm] = useState(null);
   const [importing, setImporting] = useState(false);
+  const [posSync, setPosSync] = useState({ busy: false, note: null });
   const [itemForm, setItemForm] = useState(null);
   const [selected, setSelected] = useState([]);
   const [error, setError] = useState(null);
@@ -169,6 +170,23 @@ export default function MenuManager() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-extrabold">{t('admin.menu')}</h1>
         <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={posSync.busy}
+            onClick={async () => {
+              setPosSync({ busy: true, note: null });
+              try {
+                const { data } = await api.post('/pos/sync-menu');
+                setPosSync({ busy: false, note: t('admin.posSync.done', data) });
+                load();
+              } catch (err) {
+                setPosSync({ busy: false, note: apiError(err) });
+              }
+            }}
+          >
+            {posSync.busy ? t('admin.posSync.busy') : t('admin.posSync.open')}
+          </button>
           <button type="button" className="btn-ghost" onClick={() => setImporting(true)}>
             {t('admin.menuImport.open')}
           </button>
@@ -187,6 +205,7 @@ export default function MenuManager() {
       </div>
 
       {error ? <p className="text-sm font-semibold text-brand">{error}</p> : null}
+      {posSync.note ? <p className="text-sm font-semibold text-gray-700">{posSync.note}</p> : null}
 
       <MenuImport open={importing} onClose={() => setImporting(false)} onImported={load} />
 
