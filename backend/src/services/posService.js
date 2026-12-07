@@ -252,6 +252,7 @@ export const settleIfDelivered = async (order) => {
   if (!isConfigured() || !order?.posOrderId || order.status !== 'DELIVERED' || order.paymentStatus === 'PAID') return;
   try {
     await request('POST', `/accounting/online/orders/${order.posOrderId}/settle`, { method: SETTLE_METHOD[order.paymentMethod] || 'cash' });
+    await prisma.order.update({ where: { id: order.id }, data: { paymentStatus: 'PAID', paidAt: new Date(), posError: null } });
   } catch (error) {
     console.error(`[pos] settle failed for order ${order.orderNumber}`, error);
     await prisma.order.update({ where: { id: order.id }, data: { posError: String(error.message).slice(0, 500) } });
