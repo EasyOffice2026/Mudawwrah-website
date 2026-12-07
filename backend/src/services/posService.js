@@ -190,6 +190,7 @@ export const buildPosOrder = (order, posItem, posOption) => {
     customer: { name: order.customerName?.slice(0, 80) || undefined, phone: posPhone(order.customerPhone) },
     ...(order.orderType === 'DELIVERY' ? { address: address.slice(0, 300) || 'See the website order' } : {}),
     ...(note ? { note } : {}),
+    ...(order.orderType === 'DELIVERY' && Number(order.deliveryFee) > 0 ? { deliveryCharge: Number(order.deliveryFee).toFixed(3) } : {}),
     lines: order.items.map((line) => ({
       itemId: posItem.get(line.menuItemId),
       quantity: line.quantity,

@@ -62,3 +62,10 @@ test('phones go to the POS in international form', () => {
   assert.equal(posPhone('0096551414302'), '+96551414302');
   assert.equal(posPhone(''), undefined);
 });
+
+test('the delivery fee goes to the POS as the delivery charge; pickup has none', () => {
+  assert.equal(buildPosOrder({ ...order, deliveryFee: '0.5' }, items, options).deliveryCharge, '0.500');
+  assert.equal(buildPosOrder({ ...order, deliveryFee: '0' }, items, options).deliveryCharge, undefined);
+  const pickup = { ...order, orderType: 'PICKUP', deliveryFee: '0.5', paymentStatus: 'UNPAID' };
+  assert.equal(buildPosOrder(pickup, items, options).deliveryCharge, undefined);
+});
