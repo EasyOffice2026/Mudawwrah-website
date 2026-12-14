@@ -4,6 +4,7 @@ import { trackingOf } from '../services/driverService.js';
 import * as events from '../services/orderEvents.js';
 import * as presence from '../services/presenceService.js';
 import * as service from '../services/orderService.js';
+import { withShownChannel } from '../services/orderSource.js';
 import { startPayment } from '../services/payment/index.js';
 import { orderSchema, orderStatusSchema } from '../validators.js';
 
@@ -30,24 +31,25 @@ export const create = async (req, res) => {
 };
 
 // req.user is passed along so branch accounts only ever see their own branch's orders.
-export const list = async (req, res) =>
-  res.json(
-    await service.list(
-      {
-        status: req.query.status,
-        channel: req.query.channel,
-        from: req.query.from,
-        to: req.query.to,
-        search: req.query.search,
-        branchId: req.query.branchId,
-        page: req.query.page || 1,
-        pageSize: req.query.pageSize || 20,
-      },
-      req.user,
-    ),
+// Each order carries `shownChannel`: WHATSAPP for the WhatsApp bot's orders too (orderSource.js).
+export const list = async (req, res) => {
+  const page = await service.list(
+    {
+      status: req.query.status,
+      channel: req.query.channel,
+      from: req.query.from,
+      to: req.query.to,
+      search: req.query.search,
+      branchId: req.query.branchId,
+      page: req.query.page || 1,
+      pageSize: req.query.pageSize || 20,
+    },
+    req.user,
   );
+  res.json({ ...page, data: page.data.map(withShownChannel) });
+};
 
-export const getById = async (req, res) => res.json(await service.getById(req.params.id, req.user));
+export const getById = async (req, res) => res.json(withShownChannel(await service.getById(req.params.id, req.user)));
 
 // A branch screen checking in counts as "connected" for the owner's view.
 const markSeen = (req) => {
