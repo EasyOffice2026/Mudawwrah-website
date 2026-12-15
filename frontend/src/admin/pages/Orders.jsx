@@ -16,6 +16,11 @@ const CANCEL_REASONS = ['CUSTOMER_REQUEST', 'OUT_OF_STOCK', 'BRANCH_BUSY', 'NO_D
 const RIDER_STATUSES = ['OUT_FOR_DELIVERY'];
 const statusesFor = (order) =>
   order.orderType === 'PICKUP' ? STATUSES.filter((s) => !RIDER_STATUSES.includes(s) || s === order.status) : STATUSES;
+// Where the order came from. The WhatsApp bot's orders are stored as website orders (they pay on the website's
+// page) and carry "whatsapp / bot" as their source; the server's orderSource.js has the same rule. Worked out here
+// as well, because the order a status change sends back has no `shownChannel`.
+const channelOf = (order) =>
+  order.shownChannel || (order.utmSource === 'whatsapp' && order.utmMedium === 'bot' ? 'WHATSAPP' : order.channel);
 
 export default function Orders() {
   const { t, i18n } = useTranslation();
@@ -273,7 +278,13 @@ export default function Orders() {
                 <td className="py-2">{branchOf(order)}</td>
                 <td className="py-2 text-gray-500">{dateTime(order.createdAt, lang)}</td>
                 <td className="py-2">
-                  <span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600">{order.channel}</span>
+                  <span
+                    className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                      channelOf(order) === 'WHATSAPP' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {channelOf(order)}
+                  </span>
                   <span className="block text-xs text-gray-500">
                     {order.paymentMethod} · {order.paymentStatus}
                     {order.status === 'CANCELLED' && order.paymentStatus === 'PAID' ? (
@@ -345,7 +356,7 @@ export default function Orders() {
                 </p>
               ) : null}
               <p>
-                <span className="text-gray-500">{t('admin.channel')}:</span> {detail.channel}
+                <span className="text-gray-500">{t('admin.channel')}:</span> {channelOf(detail)}
               </p>
               {detail.foodicsOrderId || detail.foodicsError ? (
                 <p>

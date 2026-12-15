@@ -130,7 +130,9 @@ const deskPage = async (email) => {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(PASSWORD);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL(/\/admin(\/|$)/);
+  // Signed in once the login page has gone: it saves the token, then opens /admin. A pattern like /\/admin/ also
+  // matches /admin/login itself, so the test went on at once and opened the orders signed out, now and then.
+  await page.waitForURL((url) => /\/admin\/?$/.test(url.pathname), { timeout: 30000 });
   await page.goto(`${WEB}/r/e2e/admin/orders`);
   return { context, page };
 };

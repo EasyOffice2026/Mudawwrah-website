@@ -14,6 +14,7 @@ import { notifyNewOrder, notifyStatusChange } from './whatsapp/notifications.js'
 import { createdAtWindow } from './orderDates.js';
 import { announce } from './orderEvents.js';
 import { arrivedAfter, hiddenWhileUnpaid, isAwaitingPayment } from './orderVisibility.js';
+import { channelFilter } from './orderSource.js';
 import { isOnlinePaymentEnabled } from './payment/index.js';
 
 const include = {
@@ -304,7 +305,8 @@ export const list = async ({ status, channel, from, to, search, branchId, page =
     // After the filter above, so a branch account cannot widen its own view.
     ...viewerScope(viewer),
     ...(status ? { status } : {}),
-    ...(channel ? { channel } : {}),
+    // In AND, so its OR never meets the search's. The WhatsApp bot's orders count as WHATSAPP (orderSource.js).
+    ...(channel ? { AND: [channelFilter(channel)] } : {}),
     ...(from || to ? { createdAt: createdAtWindow(from, to, timeZone) } : {}),
     ...(search
       ? {
