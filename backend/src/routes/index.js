@@ -23,6 +23,7 @@ import * as promotions from '../controllers/promotionController.js';
 import * as reports from '../controllers/reportController.js';
 import * as settings from '../controllers/settingController.js';
 import * as soldOut from '../controllers/soldOutController.js';
+import * as support from '../controllers/supportController.js';
 import * as tenants from '../controllers/tenantController.js';
 import * as users from '../controllers/userController.js';
 import * as visits from '../controllers/visitController.js';
@@ -241,6 +242,17 @@ scoped.put('/settings', requireAdmin, h(settings.update));
 
 // Feedback (WhatsApp after-sale ratings)
 router.get('/feedback', requireStaff, h(feedback.list));
+
+// Support inbox (Admin → Inbox): the WhatsApp bot copies its conversations, complaints and "talk to our team"
+// requests here (by the key both share); the call centre and the owner answer customers through the bot.
+scoped.post('/support/log', h(support.log));
+scoped.get('/support/threads', requireStaff, h(support.threads));
+scoped.get('/support/threads/:phone', requireStaff, h(support.thread));
+scoped.post('/support/threads/:phone/reply', requireStaff, h(support.reply));
+scoped.post('/support/threads/:phone/release', requireStaff, h(support.release));
+scoped.post('/support/threads/:phone/done', requireStaff, h(support.done));
+scoped.get('/support/complaints', requireStaff, h(support.complaints));
+scoped.post('/support/complaints/:id/resolve', requireStaff, h(support.resolve));
 
 // WhatsApp Cloud API webhook
 router.get('/whatsapp/webhook', whatsapp.verify);

@@ -22,14 +22,18 @@ const statusesFor = (order) =>
 const channelOf = (order) =>
   order.shownChannel || (order.utmSource === 'whatsapp' && order.utmMedium === 'bot' ? 'WHATSAPP' : order.channel);
 
-export default function Orders() {
+/**
+ * The order list. `channel` fixes it to one source: Admin → WhatsApp orders is this same page with channel
+ * WHATSAPP, so status changes, printing and drivers work there exactly as here.
+ */
+export default function Orders({ channel: fixedChannel = '' } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   // A branch account is confined to its own branch by the server, so it gets
   // no branch filter; the owner and staff can narrow the list to one.
   const canPickBranch = user?.role !== 'BRANCH';
   const [branches, setBranches] = useState([]);
-  const [filters, setFilters] = useState({ status: '', channel: '', branchId: '', from: '', to: '', search: '' });
+  const [filters, setFilters] = useState({ status: '', channel: fixedChannel, branchId: '', from: '', to: '', search: '' });
   const [result, setResult] = useState({ data: [], total: 0, page: 1, pageSize: 20 });
   const [detail, setDetail] = useState(null);
   // The drivers this desk may give a delivery to; read again each time an order is opened, so "in hand" is current.
@@ -172,7 +176,14 @@ export default function Orders() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold">{t('admin.orders')}</h1>
+        {fixedChannel === 'WHATSAPP' ? (
+          <div>
+            <h1 className="text-xl font-extrabold">{t('admin.whatsappOrders.title')}</h1>
+            <p className="text-xs text-gray-500">{t('admin.whatsappOrders.intro', { total: result.total })}</p>
+          </div>
+        ) : (
+          <h1 className="text-xl font-extrabold">{t('admin.orders')}</h1>
+        )}
         <div className="flex items-center gap-3">
           {newIds.size ? (
             <button
@@ -194,7 +205,17 @@ export default function Orders() {
         </div>
       </div>
 
-      <div className={`card grid gap-3 ${canPickBranch && branches.length ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-5'}`}>
+      <div
+        className={`card grid gap-3 ${
+          canPickBranch && branches.length
+            ? fixedChannel
+              ? 'sm:grid-cols-3 lg:grid-cols-5'
+              : 'sm:grid-cols-3 lg:grid-cols-6'
+            : fixedChannel
+              ? 'sm:grid-cols-4'
+              : 'sm:grid-cols-5'
+        }`}
+      >
         <div>
           <label className="label">{t('admin.status')}</label>
           <select className="input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
@@ -206,14 +227,16 @@ export default function Orders() {
             ))}
           </select>
         </div>
-        <div>
-          <label className="label">{t('admin.channel')}</label>
-          <select className="input" value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })}>
-            <option value="">{t('common.all')}</option>
-            <option value="WEB">WEB</option>
-            <option value="WHATSAPP">WHATSAPP</option>
-          </select>
-        </div>
+        {fixedChannel ? null : (
+          <div>
+            <label className="label">{t('admin.channel')}</label>
+            <select className="input" value={filters.channel} onChange={(e) => setFilters({ ...filters, channel: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              <option value="WEB">WEB</option>
+              <option value="WHATSAPP">WHATSAPP</option>
+            </select>
+          </div>
+        )}
         {canPickBranch && branches.length ? (
           <div>
             <label className="label">{t('admin.branch')}</label>

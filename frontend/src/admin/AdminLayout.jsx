@@ -35,6 +35,10 @@ const links = [
   { to: 'reports', labelKey: 'admin.reports.title', roles: STAFF },
   { to: 'menu', labelKey: 'admin.menu', roles: STAFF },
   { to: 'orders', labelKey: 'admin.orders', roles: DESK },
+  // The WhatsApp bot's orders on their own page, for the owner and staff (branch screens keep the one order list).
+  { to: 'whatsapp-orders', labelKey: 'admin.whatsappOrders.title', roles: STAFF },
+  // WhatsApp conversations and complaints, for the call centre (STAFF) and the owner.
+  { to: 'inbox', labelKey: 'admin.inbox.title', roles: STAFF },
   { to: 'sold-out', labelKey: 'admin.soldOut', roles: DESK },
   { to: 'closing', labelKey: 'admin.closing.title', roles: DESK },
   { to: 'media', labelKey: 'admin.media', roles: STAFF },

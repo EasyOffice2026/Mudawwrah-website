@@ -123,6 +123,12 @@ export const orderSchema = z.object({
   utmTerm: attribution,
   utmContent: attribution,
   referrer: z.string().trim().max(500).nullable().optional(),
+  /// The total the customer agreed to (the WhatsApp bot's order summary). When given, an order that comes to any
+  /// other total is refused with PRICE_CHANGED and nothing is made. Absent (the storefront): not checked.
+  expectedTotal: z.preprocess((value) => (value === null || value === '' ? undefined : value), z.coerce.number().min(0).max(100000).optional()),
+  /// The client's own reference for this checkout, the same on every try of it. Without an Idempotency-Key header
+  /// it is the key.
+  clientReference: z.string().trim().min(8).max(100).optional(),
   items: z
     .array(
       z.object({
@@ -359,3 +365,29 @@ export const tenantCreateSchema = tenantSchema.extend({
   adminEmail: z.string().trim().toLowerCase().email(),
   adminName: optionalString,
 });
+
+// Support inbox: the WhatsApp bot's copies of its conversations (services/supportService.js). A batch with an entry
+// that does not fit is refused whole (400); the bot then drops that batch rather than sending it again forever.
+const inboxText = (max) => z.string().trim().max(max).optional().nullable();
+export const supportLogSchema = z.object({
+  entries: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(200),
+        phone: z.string().regex(/^\d{8,15}$/),
+        name: inboxText(120),
+        direction: z.enum(['INBOUND', 'OUTBOUND']),
+        kind: z.enum(['MESSAGE', 'NOTE', 'COMPLAINT', 'HANDOFF']).default('MESSAGE'),
+        body: z.string().max(4000).default(''),
+        waMessageId: inboxText(200),
+        author: inboxText(80),
+        ref: inboxText(40),
+        orderNumber: inboxText(40),
+        at: z.coerce.date().optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export const supportReplySchema = z.object({ text: z.string().trim().min(1).max(4096) });
+export const complaintResolveSchema = z.object({ note: inboxText(1000) });

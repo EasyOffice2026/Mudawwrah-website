@@ -11,6 +11,7 @@ const AdminLayout = lazy(() => import('./admin/AdminLayout.jsx'));
 const Banners = lazy(() => import('./admin/pages/Banners.jsx'));
 const Dashboard = lazy(() => import('./admin/pages/Dashboard.jsx'));
 const Feedback = lazy(() => import('./admin/pages/Feedback.jsx'));
+const Inbox = lazy(() => import('./admin/pages/Inbox.jsx'));
 const Login = lazy(() => import('./admin/pages/Login.jsx'));
 const LegalPage = lazy(() => import('./customer/LegalPage.jsx'));
 const MediaLibrary = lazy(() => import('./admin/pages/MediaLibrary.jsx'));
@@ -74,6 +75,9 @@ export default function App() {
           <Route path="promotions" element={<Promotions />} />
           <Route path="reports" element={<Reports />} />
           <Route path="feedback" element={<Feedback />} />
+          <Route path="inbox" element={<Inbox />} />
+          {/* The WhatsApp bot's orders on a page of their own: the order list fixed to WhatsApp (own key, own filters). */}
+          <Route path="whatsapp-orders" element={<Orders key="whatsapp" channel="WHATSAPP" />} />
           <Route
             path="users"
             element={
