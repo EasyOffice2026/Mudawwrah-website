@@ -149,6 +149,22 @@ export const create = async (payload) => {
     tip: payload.tip,
   });
 
+  // The customer agreed to a total (the WhatsApp bot's summary): an order at any other total is not made. The order
+  // below is stored with exactly this total, so an order that is made always has the total that was agreed to.
+  if (payload.expectedTotal !== undefined && Math.abs(Number(total) - Number(payload.expectedTotal)) > 0.0005) {
+    throw new HttpError(409, 'The price of this order changed. Please review it again.', {
+      code: 'PRICE_CHANGED',
+      expectedTotal: Number(payload.expectedTotal),
+      total: Number(total),
+      subtotal: Number(subtotal),
+      deliveryFee: Number(deliveryFee),
+      discount: Number(discount),
+      serviceCharge: Number(serviceCharge),
+      tax: Number(tax),
+      tip: Number(tip),
+    });
+  }
+
   const order = await prisma.order.create({
     data: {
       orderNumber: await nextOrderNumber({ tenant: currentTenant(), branchId, timeZone: timezone }),
@@ -193,6 +209,9 @@ export const create = async (payload) => {
       utmTerm: payload.utmTerm || null,
       utmContent: payload.utmContent || null,
       referrer: payload.referrer || null,
+      clientReference: payload.clientReference || null,
+      idempotencyKey: payload.idempotencyKey || null,
+      requestHash: payload.requestHash || null,
       total,
       items: { create: lines },
     },
@@ -207,6 +226,9 @@ export const create = async (payload) => {
   pushToFoodics(order);
   return order;
 };
+
+/** The order made with this Idempotency-Key, answered the way a newly placed order is; null when there is none. */
+export const findByIdempotencyKey = (key) => prisma.order.findFirst({ where: { idempotencyKey: key }, include: placedInclude });
 
 /** An order whose payment page could not be opened: nothing was charged, and it never reaches the kitchen. */
 export const cancelUnpaid = (id) =>
@@ -384,6 +406,8 @@ export const track = async (id) => {
       orderType: true,
       total: true,
       createdAt: true,
+      // The checkout this order came from (a random id the client chose), so a client can tell its own order.
+      clientReference: true,
       items: { select: { nameEn: true, nameAr: true, quantity: true } },
     },
   });

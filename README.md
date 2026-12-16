@@ -78,6 +78,7 @@ Seeded menu items use clearly labeled placeholder images; upload real photos fro
 | `CORS_ORIGINS` | Comma-separated allowed origins |
 | `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | Meta WhatsApp Cloud API credentials |
 | `WHATSAPP_VERIFY_TOKEN` / `WHATSAPP_APP_SECRET` | Webhook verification token and HMAC signing secret |
+| `WHATSAPP_BOT_URL` / `WHATSAPP_BOT_KEY` | The separate WhatsApp bot, for the support inbox (Admin → Inbox): its address, and the key both share (see DEPLOY.md) |
 | `WHATSAPP_SESSION_TTL_MINUTES` | Idle time before a chat's cart/state resets (default 60) |
 | `PAYMENT_PROVIDER` | `manual`, `tap`, `myfatoorah` or `mock` |
 | `TAP_SECRET_KEY` | Tap Payments secret key (`sk_test_…` to try, `sk_live_…` to take real money); server only |

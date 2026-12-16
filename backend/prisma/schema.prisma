@@ -371,6 +371,12 @@ model Order {
   /// Set when there were no utm parameters, so direct and organic arrivals are
   /// still distinguishable instead of all reading as "unknown".
   referrer      String?
+  /// A client's own reference for one checkout (the WhatsApp bot sends its checkout id), the same on every try.
+  clientReference String?
+  /// The Idempotency-Key the order was made with (or its clientReference), and a hash of that request: a repeat of
+  /// the same request gets this order back, never a second one; the same key with another request is refused.
+  idempotencyKey  String?
+  requestHash     String?
   total         Decimal       @db.Decimal(10, 3)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -378,7 +384,9 @@ model Order {
   feedback      OrderFeedback?
 
   @@unique([tenantId, orderNumber])
+  @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
+  @@index([tenantId, clientReference])
   @@index([branchId])
   @@index([branchId, printedAt])
   @@index([driverId, status])
@@ -430,8 +438,58 @@ model WhatsappMessage {
   body        String?
   payload     Json?
   createdAt   DateTime         @default(now())
+  /// The WhatsApp bot's own id for a copy it sends to the support inbox, so a copy sent twice is kept once.
+  clientId    String?
+  /// MESSAGE, NOTE (e.g. a voice note written out), COMPLAINT or HANDOFF ("talk to our team", "not received").
+  kind        String           @default("MESSAGE")
+  /// Who wrote an outgoing message: a staff member's name for an answer from the inbox; empty for the bot.
+  author      String?
 
+  @@unique([tenantId, clientId])
   @@index([tenantId, phone, createdAt])
+}
+
+/// One customer's WhatsApp conversation in the support inbox (Admin → Inbox): what the list shows, and whether
+/// the bot is paused for that customer while staff answer.
+model SupportThread {
+  id             String    @id @default(uuid())
+  tenantId       String
+  phone          String
+  name           String?
+  /// A complaint, a "talk to our team" request or a message during a staff conversation that nobody has dealt with.
+  needsReply     Boolean   @default(false)
+  unread         Int       @default(0)
+  lastText       String?
+  lastMessageAt  DateTime  @default(now())
+  /// WhatsApp lets a business answer freely only within 24 hours of the customer's last message.
+  lastInboundAt  DateTime?
+  botPausedUntil DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, needsReply, lastMessageAt])
+}
+
+/// A complaint a customer made on WhatsApp, for the call centre and the owner to follow up and close.
+model SupportComplaint {
+  id          String    @id @default(uuid())
+  tenantId    String
+  /// The reference the customer was given (C-MMDD-HHMM).
+  ref         String
+  phone       String
+  name        String?
+  orderNumber String?
+  text        String
+  /// OPEN or RESOLVED.
+  status      String    @default("OPEN")
+  note        String?
+  resolvedBy  String?
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([tenantId, ref])
+  @@index([tenantId, status, createdAt])
 }
 
 /// A customer's most recent delivery address, remembered per restaurant —

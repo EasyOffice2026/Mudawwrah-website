@@ -170,6 +170,7 @@ The full list, with the reason for each, is in [`render.yaml`](render.yaml). The
 | `NODE_ENV` | `production`: the server then refuses to start with a development secret or an open CORS list. |
 | `CORS_ORIGINS` | Only the restaurants' own addresses. No `*.vercel.app`: that would let any site hosted on Vercel call the API. Staff use `www.madawarah.com/admin`, never a Vercel preview link. |
 | `WHATSAPP_APP_SECRET` | Without it, WhatsApp webhooks are refused (nothing can prove they come from Meta). |
+| `WHATSAPP_BOT_URL`, `WHATSAPP_BOT_KEY` | The support inbox (Admin → Inbox). The WhatsApp bot's address (`https://mudawwarah-voice-agent.onrender.com`) and a long random key, the same as `SUPPORT_INBOX_KEY` on the bot's service. Without the key the bot's copies are refused and answers cannot be sent; the rest of the site is unaffected. |
 | `SENTRY_DSN` | Crash reports (see "Crash reports"). Optional. |
 
 ## Branch accounts and the device lock
@@ -198,6 +199,18 @@ address, its screen is refused. To fix it:
 To see what a branch is doing, run the branch status script above. To lift the lock temporarily, in Supabase's SQL editor
 (first check the project name, top left): `update "PickupLocation" set "allowedIps" = '{}' where "nameEn" = 'Al Ardiya';`
 and put the addresses back afterwards. Without the lock, anyone with the branch password can sign in from anywhere.
+
+## Support inbox (WhatsApp conversations and complaints)
+
+**Admin → Inbox**, for STAFF accounts (the call centre) and the owner. The WhatsApp bot is a service of its own: it
+copies every message of a chat here, with complaints and "talk to our team" requests marked, and the conversations
+that need a person are listed first. An answer typed here is sent on WhatsApp from the restaurant's number through
+the bot, which then keeps quiet for that customer (30 minutes, or until **Hand back to the bot**). WhatsApp allows
+such answers only within 24 hours of the customer's last message; after that the page says to call the customer.
+Complaints get their own tab, where they are closed with a note of what was done.
+
+Switching it on: the same long random key in `WHATSAPP_BOT_KEY` here and `SUPPORT_INBOX_KEY` on the bot's service,
+and `WHATSAPP_BOT_URL` here. Conversations appear from then on; nothing from before is copied.
 
 ## Automatic printing
 

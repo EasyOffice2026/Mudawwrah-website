@@ -21,6 +21,12 @@ export const config = {
   staticDir: process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null,
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024),
   corsOrigins: (process.env.CORS_ORIGINS || '*').split(',').map((s) => s.trim()),
+  // The WhatsApp bot, a service of its own: the support inbox's answers go out through it (supportService.js), and
+  // it sends its conversations here with the same key.
+  whatsappBot: {
+    url: (process.env.WHATSAPP_BOT_URL || '').replace(/\/$/, ''),
+    key: process.env.WHATSAPP_BOT_KEY || '',
+  },
   whatsapp: {
     apiVersion: process.env.WHATSAPP_API_VERSION || 'v21.0',
     token: process.env.WHATSAPP_TOKEN || '',

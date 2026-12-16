@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { HttpError } from '../middleware/error.js';
 import { clientIp } from '../services/authService.js';
 import { trackingOf } from '../services/driverService.js';
@@ -14,9 +15,59 @@ export const health = async (req, res) => {
   res.status(late ? 503 : 200).json({ status: late ? 'orders waiting too long' : 'ok' });
 };
 
+const PAYMENT_PAGE_DOWN = 'The payment page could not be opened. Nothing was charged. Please try again.';
+
+/**
+ * The request's idempotency key (the Idempotency-Key header, or else its clientReference) and a hash of what it
+ * asks for. Null when it has neither: such an order is made every time it is sent, as before.
+ */
+const idempotencyOf = (req, data) => {
+  const header = req.get('Idempotency-Key');
+  if (header !== undefined && !/^[\x21-\x7e]{8,200}$/.test(header.trim())) {
+    throw new HttpError(400, 'Idempotency-Key must be 8 to 200 visible characters');
+  }
+  const key = header?.trim() || data.clientReference || null;
+  if (!key) return null;
+  const hash = crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex');
+  return { key, hash };
+};
+
+/**
+ * A repeat of a request that already made an order: the same answer as the first time, never a second order.
+ * - Another request under the same key: refused (IDEMPOTENCY_KEY_REUSED), naming the order the key belongs to.
+ * - The first request is still opening the payment page: IDEMPOTENCY_IN_PROGRESS, to be asked again shortly.
+ * - The payment page could not be opened and the order was cancelled: the same 502 as the first answer.
+ */
+const replay = (res, order, { hash }) => {
+  if (order.requestHash && order.requestHash !== hash) {
+    throw new HttpError(422, 'This Idempotency-Key was already used for a different order.', { code: 'IDEMPOTENCY_KEY_REUSED', orderId: order.id, orderNumber: order.orderNumber });
+  }
+  if (order.status === 'CANCELLED' && order.paymentStatus === 'FAILED' && !order.paymentUrl) throw new HttpError(502, PAYMENT_PAGE_DOWN);
+  if (order.paymentStatus === 'PENDING' && !order.paymentUrl) {
+    throw new HttpError(409, 'This order is still being placed. Please ask again in a moment.', { code: 'IDEMPOTENCY_IN_PROGRESS', orderId: order.id, orderNumber: order.orderNumber });
+  }
+  res.set('Idempotent-Replayed', 'true');
+  return res.status(201).json(order);
+};
+
 export const create = async (req, res) => {
   const data = orderSchema.parse(req.body);
-  const order = await service.create({ ...data, userId: req.user?.sub });
+  const idempotency = idempotencyOf(req, data);
+  if (idempotency) {
+    const earlier = await service.findByIdempotencyKey(idempotency.key);
+    if (earlier) return replay(res, earlier, idempotency);
+  }
+  let order;
+  try {
+    order = await service.create({ ...data, userId: req.user?.sub, idempotencyKey: idempotency?.key, requestHash: idempotency?.hash });
+  } catch (error) {
+    // Two requests with the same key at the same moment: the database lets one order in, and the other gets it.
+    if (idempotency && error?.code === 'P2002') {
+      const winner = await service.findByIdempotencyKey(idempotency.key);
+      if (winner) return replay(res, winner, idempotency);
+    }
+    throw error;
+  }
   // Cash and WhatsApp orders are placed as they are. An online payment goes on to the gateway's
   // page: the answer carries its address and the storefront sends the customer there.
   if (order.paymentStatus !== 'PENDING') return res.status(201).json(order);
@@ -26,7 +77,7 @@ export const create = async (req, res) => {
   } catch (error) {
     console.error('[payment] could not open the payment page', error);
     await service.cancelUnpaid(order.id);
-    throw new HttpError(502, 'The payment page could not be opened. Nothing was charged. Please try again.');
+    throw new HttpError(502, PAYMENT_PAGE_DOWN);
   }
 };
 
