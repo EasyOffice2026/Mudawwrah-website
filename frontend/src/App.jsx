@@ -28,6 +28,7 @@ const Zones = lazy(() => import('./admin/pages/Zones.jsx'));
 const PrintStation = lazy(() => import('./printing/PrintStation.jsx'));
 const Printing = lazy(() => import('./admin/pages/Printing.jsx'));
 const Closing = lazy(() => import('./admin/pages/Closing.jsx'));
+const DailyReport = lazy(() => import('./admin/pages/DailyReport.jsx'));
 // A driver's own page (their phone, or the Android app showing it) and a customer's live tracking page.
 const DriverPage = lazy(() => import('./driver/DriverPage.jsx'));
 const TrackOrder = lazy(() => import('./customer/TrackOrder.jsx'));
@@ -65,6 +66,8 @@ export default function App() {
         <Route path="sold-out" element={<SoldOut />} />
         {/* Branch managers close their own branch's day with it, so it belongs to the order desk too. */}
         <Route path="closing" element={<Closing />} />
+        {/* The owner's daily report; a branch account gets its own branch (the server decides, and refuses other staff). */}
+        <Route path="daily-report" element={<DailyReport />} />
         {/* Each branch sets up its own printer: a branch account sees its own station only (the server decides). */}
         <Route path="printing" element={<Printing />} />
         <Route element={<StaffOnly />}>

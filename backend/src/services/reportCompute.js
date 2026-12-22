@@ -1,3 +1,4 @@
+import { shownChannel } from './orderSource.js';
 import { dayKey, isSingleDay, zonedParts } from './reportRange.js';
 
 /**
@@ -100,6 +101,17 @@ const totals = (orders) => {
   return { revenue, orders: kept.length, averageOrder: kept.length ? round3(revenue / kept.length) : 0 };
 };
 
+/** Orders not cancelled, counted and summed per key (every key in `keys` present, even at zero). */
+const splitBy = (orders, pick, keys = []) => {
+  const out = Object.fromEntries(keys.map((key) => [key, { orders: 0, revenue: 0 }]));
+  for (const order of orders.filter(live)) {
+    const row = (out[pick(order)] ||= { orders: 0, revenue: 0 });
+    row.orders += 1;
+    row.revenue = round3(row.revenue + money(order));
+  }
+  return out;
+};
+
 /* --------------------------------------------------------------------- sales */
 
 const salesSection = ({ range, orders, prevOrders, branches }) => {
@@ -155,8 +167,14 @@ const salesSection = ({ range, orders, prevOrders, branches }) => {
     })
     .sort((a, b) => b.revenue - a.revenue);
 
+  // Revenue already paid (online) against revenue still to be settled another way (cash, on delivery). The unpaid
+  // side is what the Closing sheet calls "not paid online" for the same orders.
+  const settlement = splitBy(orders, (o) => (o.paymentStatus === 'PAID' ? 'paid' : 'unpaid'), ['paid', 'unpaid']);
+
   return {
     ...now,
+    paid: settlement.paid,
+    unpaid: settlement.unpaid,
     previous: before,
     revenueChange: change(now.revenue, before.revenue),
     ordersChange: change(now.orders, before.orders),
@@ -229,6 +247,10 @@ const ordersSection = ({ range, orders, prevOrders }) => {
     open,
     byStatus,
     cancellationRate: pct(cancelled, placed),
+    // Of orders not cancelled: the website against WhatsApp (the bot's orders included, as the dashboard labels
+    // them), and delivery against pickup.
+    byChannel: splitBy(orders, (o) => shownChannel(o) || 'WEB', ['WEB', 'WHATSAPP']),
+    byType: splitBy(orders, (o) => (o.orderType === 'PICKUP' ? 'PICKUP' : 'DELIVERY'), ['DELIVERY', 'PICKUP']),
     previousCancellationRate: pct(previousCancelled, previousPlaced),
     placedChange: change(placed, previousPlaced),
     cancelReasons: Object.entries(reasons)

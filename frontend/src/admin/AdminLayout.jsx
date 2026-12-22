@@ -41,6 +41,8 @@ const links = [
   { to: 'inbox', labelKey: 'admin.inbox.title', roles: STAFF },
   { to: 'sold-out', labelKey: 'admin.soldOut', roles: DESK },
   { to: 'closing', labelKey: 'admin.closing.title', roles: DESK },
+  // The owner's daily report; a branch account sees its own branch's day.
+  { to: 'daily-report', labelKey: 'admin.daily.title', roles: ['ADMIN', 'BRANCH'] },
   { to: 'media', labelKey: 'admin.media', roles: STAFF },
   { to: 'banners', labelKey: 'admin.banners', roles: STAFF },
   { to: 'promotions', labelKey: 'admin.promotions', roles: STAFF },
