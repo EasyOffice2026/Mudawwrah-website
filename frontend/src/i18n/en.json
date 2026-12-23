@@ -666,7 +666,7 @@
       }
     },
     "refundNeeded": "Refund needed",
-    "daily": {
+    "dailyReport": {
       "title": "Daily report",
       "intro": "One day at a glance: sales, orders, complaints and the inbox.",
       "sameAs": "Same figures as Reports and Daily closing for this day.",
