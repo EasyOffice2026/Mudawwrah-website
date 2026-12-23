@@ -121,7 +121,14 @@ const daily = {
   ],
   complaints: { new: 3, open: 2 },
   inbox: { chatsWaiting: 2, teamRequests: { late: 1 } },
+  closing: { total: 11, refundNeeded: { count: 2, total: 4.5 }, refunded: { count: 1, total: 2 }, net: 4.5 },
   paidAfterCancel: { count: 1, total: 1.5 },
+  cancelledAfterPaying: { count: 1, total: 3 },
+};
+const cleanDay = {
+  closing: { total: 4.5, refundNeeded: { count: 0, total: 0 }, refunded: { count: 0, total: 0 }, net: 4.5 },
+  paidAfterCancel: { count: 0, total: 0 },
+  cancelledAfterPaying: { count: 0, total: 0 },
 };
 
 test('the short text says the same as the report, in English', () => {
@@ -138,11 +145,28 @@ test('the short text says the same as the report, in English', () => {
   assert.ok(text.includes('Complaints: 3 new · 2 open'));
   assert.ok(text.includes('Inbox: 2 chats waiting · 1 team requests not answered within 15 min'));
   assert.ok(text.includes('Paid after cancel (refund needed): 1 · KWD 1.500'));
+  // Paid first and cancelled by staff is not called "paid after cancel".
+  assert.ok(text.includes('Paid, then cancelled (refund needed): 1 · KWD 3.000'));
+  assert.ok(text.includes('↩ Refunded: 1 · KWD 2.000'));
+  // Why the money taken online is more than the day keeps.
+  assert.ok(text.endsWith('Paid online: KWD 11.000 · kept after refunds: KWD 4.500'));
+});
+
+test('a day without refunds has no refund lines and no "kept" line', () => {
+  const text = dailyText({ ...daily, ...cleanDay }, { lang: 'en' });
+  for (const words of ['refund', 'Refunded', 'Paid online']) assert.ok(!text.includes(words), words);
+  assert.ok(text.endsWith('Inbox: 2 chats waiting · 1 team requests not answered within 15 min'));
+});
+
+test('a day with only refunds already made still says how much was given back and what was kept', () => {
+  const text = dailyText({ ...daily, ...cleanDay, closing: { ...cleanDay.closing, total: 6.5, refunded: { count: 1, total: 2 } } }, { lang: 'en' });
+  assert.ok(!text.includes('refund needed'));
+  assert.ok(text.includes('↩ Refunded: 1 · KWD 2.000\nPaid online: KWD 6.500 · kept after refunds: KWD 4.500'));
 });
 
 test('in Arabic, with Arabic names where there are any; a branch has no inbox line, a clean day no refund line', () => {
   const text = dailyText(
-    { ...daily, branchId: 'b1', branch: { nameEn: 'Jahra', nameAr: 'الجهراء' }, inbox: null, paidAfterCancel: { count: 0, total: 0 } },
+    { ...daily, ...cleanDay, branchId: 'b1', branch: { nameEn: 'Jahra', nameAr: 'الجهراء' }, inbox: null },
     { lang: 'ar', restaurant: { nameEn: 'Modawarah', nameAr: 'المدورة' } },
   );
   assert.equal(text.split('\n')[0], 'التقرير اليومي · المدورة · الجهراء');
@@ -150,4 +174,13 @@ test('in Arabic, with Arabic names where there are any; a branch has no inbox li
   assert.ok(text.includes('شاورما ×4، Fries ×3'));
   assert.ok(!text.includes('صندوق الرسائل'));
   assert.ok(!text.includes('الاسترداد'));
+  assert.ok(!text.includes('استرداد'));
+});
+
+test('the refund lines in Arabic', () => {
+  const text = dailyText(daily, { lang: 'ar' });
+  assert.ok(text.includes('⚠ دُفعت بعد الإلغاء (يلزم الاسترداد): 1 · KWD 1.500'));
+  assert.ok(text.includes('⚠ دُفعت ثم أُلغيت (يلزم الاسترداد): 1 · KWD 3.000'));
+  assert.ok(text.includes('↩ تم استردادها: 1 · KWD 2.000'));
+  assert.ok(text.includes('مدفوع أونلاين: KWD 11.000 · المتبقي بعد الاسترداد: KWD 4.500'));
 });

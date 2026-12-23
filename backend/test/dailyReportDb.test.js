@@ -12,6 +12,7 @@ const DB = process.env.TEST_DATABASE_URL;
 const skip = !DB || /supabase|pooler|amazonaws/i.test(DB) ? 'needs TEST_DATABASE_URL (a throwaway database)' : false;
 const KEY = 'daily-bot-key-for-tests';
 const DAY = '2026-10-25';
+const REFUND_DAY = '2026-10-27';
 const SLUGS = ['dailytest', 'dailyother'];
 const EMAILS = ['owner@daily.test', 'staff@daily.test', 'jahra@daily.test'];
 
@@ -26,6 +27,16 @@ const get = async (path, { token, key, tenant = 'dailytest' } = {}) => {
   });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
+const post = async (path, body, { token } = {}) => {
+  const res = await fetch(`${base}/api${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-tenant': 'dailytest', authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+const round3 = (n) => Number(n.toFixed(3));
+const numbers = (list) => list.orders.map((o) => o.orderNumber);
 
 // Kuwait is UTC+3 all year: 2026-10-25 runs from 2026-10-24T21:00Z to 2026-10-25T21:00Z.
 const at = (iso) => new Date(iso);
@@ -83,8 +94,8 @@ before(async () => {
   await order(t, { total: 6, branchId: ids.jahra, orderType: 'PICKUP', paymentMethod: 'CASH', createdAt: at('2026-10-25T09:00:00Z'), status: 'DELIVERED' }, [['Burger', 1, 1.5], ['Fries', 3, 1.5], ['Cake', 1, 0.25]]);
   // 3. Sabah, delivery, placed by the WhatsApp bot, Apple Pay.
   ids.o3 = await order(t, { total: 3, branchId: ids.sabah, utmSource: 'whatsapp', utmMedium: 'bot', paymentMethod: 'APPLE_PAY', paymentStatus: 'PAID', paymentRef: 'chg_3', createdAt: at('2026-10-25T11:55:00Z'), paidAt: at('2026-10-25T12:00:00Z'), status: 'DELIVERED' }, [['Shawarma', 4, 3, 'شاورما'], ['Water', 1, 0]]);
-  // 4. Sabah: cancelled at 12:55, paid at 13:00 — paid after cancel, a refund is needed.
-  await order(t, { total: 1.5, branchId: ids.sabah, paymentMethod: 'KNET', paymentStatus: 'PAID', paymentRef: 'chg_4', createdAt: at('2026-10-25T12:50:00Z'), cancelledAt: at('2026-10-25T12:55:00Z'), paidAt: at('2026-10-25T13:00:00Z'), status: 'CANCELLED' }, [['Burger', 1, 1.5]]);
+  // 4. Sabah: cancelled at 12:55, paid at 13:00 — paid after cancel (marked so when the payment came in), a refund is needed.
+  await order(t, { total: 1.5, branchId: ids.sabah, paymentMethod: 'KNET', paymentStatus: 'PAID', paymentRef: 'chg_4', createdAt: at('2026-10-25T12:50:00Z'), cancelledAt: at('2026-10-25T12:55:00Z'), paidAt: at('2026-10-25T13:00:00Z'), status: 'CANCELLED', refundStatus: 'NEEDED', refundNeededAt: at('2026-10-25T13:00:00Z') }, [['Burger', 1, 1.5]]);
   // 5. Jahra, the website's own WhatsApp flow, still being prepared.
   await order(t, { total: 5.25, branchId: ids.jahra, channel: 'WHATSAPP', paymentMethod: 'WHATSAPP', createdAt: at('2026-10-25T15:00:00Z'), status: 'CONFIRMED' }, [['Pepsi', 2, 1], ['Fries', 1, 0.5]]);
   // 6. Jahra, cancelled before anything was paid.
@@ -99,6 +110,32 @@ before(async () => {
   await order(t, { total: 11, branchId: ids.jahra, paymentMethod: 'CASH', createdAt: at('2026-10-25T21:10:00Z'), status: 'DELIVERED' }, [['Burger', 7, 11]]);
   // Another restaurant's order on the same day: never in this one's figures.
   await order(other.id, { total: 99, paymentMethod: 'CASH', createdAt: at('2026-10-25T10:00:00Z'), status: 'DELIVERED' }, [['Pizza', 1, 99]]);
+
+  // REFUND_DAY: every kind of money taken for a cancelled order, all paid online on the day it was placed.
+  const paidOn = (iso, ref) => ({ paymentMethod: 'KNET', paymentStatus: 'PAID', paymentRef: ref, createdAt: at(iso), paidAt: new Date(at(iso).getTime() + 2 * 60_000) });
+  // Paid after the cancel: the payment code marks it NEEDED (urgent in Orders and Inbox).
+  const late = (iso, ref) => {
+    const created = at(iso);
+    return { paymentMethod: 'KNET', paymentStatus: 'PAID', paymentRef: ref, status: 'CANCELLED', cancelReason: 'WHATSAPP_CUSTOMER', createdAt: created, cancelledAt: new Date(created.getTime() + 5 * 60_000), paidAt: new Date(created.getTime() + 10 * 60_000), refundStatus: 'NEEDED', refundNeededAt: new Date(created.getTime() + 10 * 60_000) };
+  };
+  // Paid first, cancelled by staff afterwards: no mark, the Closing sheet still says "refund needed".
+  const staffCancelled = (iso, ref) => ({ ...paidOn(iso, ref), status: 'CANCELLED', cancelledAt: new Date(at(iso).getTime() + 30 * 60_000) });
+  const make = async (data, items) => {
+    const number = await order(t, data, items);
+    return { number, id: (await prisma.order.findFirst({ where: { orderNumber: number, tenantId: t }, select: { id: true } })).id };
+  };
+  // Paid and kept.
+  ids.r1 = await make({ total: 4, branchId: ids.jahra, status: 'DELIVERED', ...paidOn('2026-10-27T08:00:00Z', 'chg_r1') }, [['Burger', 2, 4]]);
+  // Paid after cancel: left waiting for a decision.
+  ids.r2 = await make({ total: 2.5, branchId: ids.jahra, ...late('2026-10-27T08:10:00Z', 'chg_r2') }, [['Burger', 1, 2.5]]);
+  // Paid after cancel: staff will mark it refunded.
+  ids.r3 = await make({ total: 1.25, branchId: ids.sabah, ...late('2026-10-27T09:00:00Z', 'chg_r3') }, [['Fries', 1, 1.25]]);
+  // Paid, then cancelled by staff: left to refund.
+  ids.r4 = await make({ total: 3, branchId: ids.sabah, ...staffCancelled('2026-10-27T10:00:00Z', 'chg_r4') }, [['Shawarma', 3, 3]]);
+  // Paid, then cancelled by staff: the owner will mark it refunded.
+  ids.r5 = await make({ total: 0.75, branchId: ids.jahra, ...staffCancelled('2026-10-27T11:00:00Z', 'chg_r5') }, [['Pepsi', 1, 0.75]]);
+  // Paid after cancel: the owner will make it after all.
+  ids.r6 = await make({ total: 2, branchId: ids.jahra, ...late('2026-10-27T12:00:00Z', 'chg_r6') }, [['Burger', 1, 2]]);
 
   // Complaints: two of the day about one order each, one of the day about no order, one older still open.
   const complaint = (data) => prisma.supportComplaint.create({ data: { tenantId: t, phone: '96555000001', text: 'The food was cold', ...data } });
@@ -183,14 +220,14 @@ test('paid after cancel, complaints, waiting chats and late team requests', { sk
 });
 
 // The same figures the Reports page and the Closing sheet give for that day, for the whole restaurant and per branch.
-for (const scope of ['all', 'jahra', 'sabah']) {
-  test(`the numbers match Reports and Closing for the same day (${scope})`, { skip }, async () => {
-    const branch = scope === 'all' ? '' : `&branchId=${ids[scope]}`;
-    const [{ body: daily }, { body: reports }, { body: closing }] = await Promise.all([
-      get(`/reports/daily?date=${DAY}${branch}`, { token: ids.owner }),
-      get(`/reports?preset=custom&from=${DAY}&to=${DAY}${branch}`, { token: ids.owner }),
-      get(`/reports/closing?date=${DAY}${branch}`, { token: ids.owner }),
-    ]);
+const matchesReportsAndClosing = async (day, scope) => {
+  const branch = scope === 'all' ? '' : `&branchId=${ids[scope]}`;
+  const [{ body: daily }, { body: reports }, { body: closing }] = await Promise.all([
+    get(`/reports/daily?date=${day}${branch}`, { token: ids.owner }),
+    get(`/reports?preset=custom&from=${day}&to=${day}${branch}`, { token: ids.owner }),
+    get(`/reports/closing?date=${day}${branch}`, { token: ids.owner }),
+  ]);
+  {
     // Reports.
     assert.equal(daily.sales.orders, reports.sales.orders);
     assert.equal(daily.sales.revenue, reports.sales.revenue);
@@ -210,8 +247,22 @@ for (const scope of ['all', 'jahra', 'sabah']) {
     assert.equal(daily.closing.total, closing.totals.total);
     assert.deepEqual(daily.closing.byMethod, closing.totals.byMethod);
     assert.equal(daily.closing.net, closing.totals.net);
-    assert.deepEqual(daily.paidAfterCancel.orders.map((o) => o.id), closing.payments.filter((p) => p.refundNeeded).map((p) => p.id));
-    assert.equal(daily.paidAfterCancel.total, closing.totals.refundNeeded.total);
+    assert.deepEqual(daily.closing.refundNeeded, closing.totals.refundNeeded);
+    assert.deepEqual(daily.closing.refunded, closing.totals.refunded);
+    // Closing's "refund needed", in its two kinds: paid after the cancel, and paid first then cancelled.
+    const owed = closing.payments.filter((p) => p.refundNeeded);
+    assert.deepEqual(daily.paidAfterCancel.orders.map((o) => o.id), owed.filter((p) => p.latePayment).map((p) => p.id));
+    assert.deepEqual(daily.cancelledAfterPaying.orders.map((o) => o.id), owed.filter((p) => !p.latePayment).map((p) => p.id));
+    assert.equal(daily.paidAfterCancel.count + daily.cancelledAfterPaying.count, closing.totals.refundNeeded.count);
+    assert.equal(round3(daily.paidAfterCancel.total + daily.cancelledAfterPaying.total), closing.totals.refundNeeded.total);
+    // What is taken off the money taken online is exactly the two refund lines.
+    assert.equal(round3(daily.closing.total - daily.closing.refundNeeded.total - daily.closing.refunded.total), daily.closing.net);
+  }
+  return { daily, reports, closing };
+};
+for (const scope of ['all', 'jahra', 'sabah']) {
+  test(`the numbers match Reports and Closing for the same day (${scope})`, { skip }, async () => {
+    await matchesReportsAndClosing(DAY, scope);
   });
 }
 
@@ -270,4 +321,65 @@ test("the bot's text needs the bot's key, and only ever tells the restaurant it 
   assert.ok(other.body.text.includes('Complaints: 1 new · 1 open'));
   const sabah = await get(`/reports/daily/text?date=${DAY}&branchId=${ids.sabah}`, { key: KEY });
   assert.ok(sabah.body.text.startsWith('Daily report · Daily Test · Sabah'));
+});
+
+test('money taken for cancelled orders: paid after the cancel and paid then cancelled are told apart, before any decision', { skip }, async () => {
+  const { daily } = await matchesReportsAndClosing(REFUND_DAY, 'all');
+  assert.deepEqual(numbers(daily.paidAfterCancel), [ids.r2.number, ids.r3.number, ids.r6.number]);
+  assert.equal(daily.paidAfterCancel.total, 5.75);
+  assert.deepEqual(numbers(daily.cancelledAfterPaying), [ids.r4.number, ids.r5.number]);
+  assert.equal(daily.cancelledAfterPaying.total, 3.75);
+  assert.deepEqual(daily.closing.refunded, { count: 0, total: 0 });
+  assert.deepEqual([daily.closing.total, daily.closing.net], [13.5, 4]);
+  // Only the order kept is a sale, and that is what the day keeps of the money taken.
+  assert.deepEqual([daily.sales.orders, daily.sales.revenue], [1, 4]);
+  assert.equal(daily.sales.revenue, daily.closing.net);
+});
+
+test('after staff decide: refunded ones move to the Refunded line, one made after all becomes a sale; the numbers still match', { skip }, async () => {
+  assert.equal((await post(`/orders/${ids.r3.id}/refund`, { decision: 'REFUNDED' }, { token: ids.staff })).status, 200);
+  assert.equal((await post(`/orders/${ids.r5.id}/refund`, { decision: 'REFUNDED', note: 'refunded in Tap' }, { token: ids.owner })).status, 200);
+  const kept = await post(`/orders/${ids.r6.id}/refund`, { decision: 'KEEP' }, { token: ids.owner });
+  assert.equal(kept.status, 200, JSON.stringify(kept.body));
+
+  const { daily } = await matchesReportsAndClosing(REFUND_DAY, 'all');
+  assert.deepEqual(numbers(daily.paidAfterCancel), [ids.r2.number]);
+  assert.deepEqual(numbers(daily.cancelledAfterPaying), [ids.r4.number]);
+  assert.deepEqual(daily.closing.refundNeeded, { count: 2, total: 5.5 });
+  assert.deepEqual(daily.closing.refunded, { count: 2, total: 2 });
+  // 13.500 taken − 5.500 still to refund − 2.000 refunded = 6.000 kept = the day's sales.
+  assert.deepEqual([daily.closing.total, daily.closing.net], [13.5, 6]);
+  assert.deepEqual([daily.sales.orders, daily.sales.revenue, daily.cancelled.orders], [2, 6, 4]);
+  assert.equal(daily.sales.revenue, daily.closing.net);
+
+  const jahra = (await matchesReportsAndClosing(REFUND_DAY, 'jahra')).daily;
+  assert.deepEqual([numbers(jahra.paidAfterCancel), numbers(jahra.cancelledAfterPaying)], [[ids.r2.number], []]);
+  assert.deepEqual(jahra.closing.refunded, { count: 1, total: 0.75 });
+  assert.deepEqual([jahra.closing.net, jahra.sales.revenue], [6, 6]);
+  const sabah = (await matchesReportsAndClosing(REFUND_DAY, 'sabah')).daily;
+  assert.deepEqual([numbers(sabah.paidAfterCancel), numbers(sabah.cancelledAfterPaying)], [[], [ids.r4.number]]);
+  assert.deepEqual(sabah.closing.refunded, { count: 1, total: 1.25 });
+  assert.deepEqual([sabah.closing.net, sabah.sales.revenue], [0, 0]);
+  // A branch account gets the same for its own branch.
+  const desk = (await get(`/reports/daily?date=${REFUND_DAY}`, { token: ids.jahraDesk })).body;
+  assert.deepEqual([numbers(desk.paidAfterCancel), desk.closing.refunded, desk.closing.net], [[ids.r2.number], { count: 1, total: 0.75 }, 6]);
+});
+
+test('the text says it too: both kinds of refund needed, what was refunded, and what the day kept', { skip }, async () => {
+  const text = (await get(`/reports/daily/text?date=${REFUND_DAY}`, { key: KEY })).body.text;
+  assert.ok(
+    text.endsWith(
+      [
+        '⚠ Paid after cancel (refund needed): 1 · KWD 2.500',
+        '⚠ Paid, then cancelled (refund needed): 1 · KWD 3.000',
+        '↩ Refunded: 2 · KWD 2.000',
+        'Paid online: KWD 13.500 · kept after refunds: KWD 6.000',
+      ].join('\n'),
+    ),
+    text,
+  );
+  // DAY has a payment after its cancel, but nothing refunded and nothing paid then cancelled.
+  const day = (await get(`/reports/daily/text?date=${DAY}`, { key: KEY })).body.text;
+  assert.ok(day.includes('⚠ Paid after cancel (refund needed): 1 · KWD 1.500'));
+  assert.ok(!day.includes('Paid, then cancelled') && !day.includes('Refunded'));
 });

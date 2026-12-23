@@ -27,6 +27,8 @@ export default function DailyReport() {
   const { slug } = useParams();
   const { user } = useAuth();
   const canPickBranch = user?.role !== 'BRANCH';
+  // Who may press "Refunded in Tap" / "Make it after all" (the server checks it too); a branch account may not.
+  const canDecide = user?.role === 'ADMIN' || user?.role === 'STAFF';
   const [date, setDate] = useState(todayKey);
   const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
@@ -178,31 +180,64 @@ export default function DailyReport() {
                   </li>
                 ))}
               </ul>
+              {d.closing.refundNeeded.count || d.closing.refunded.count ? (
+                // Money taken for cancelled orders is not a sale: taken off here, it leaves what the day keeps.
+                <div className="mt-3 rounded-xl bg-gray-50 p-3 text-sm" data-testid="daily-refund-lines">
+                  <ul className="space-y-1 tabular-nums">
+                    <li className="flex justify-between gap-3">
+                      <span>{t('admin.dailyReport.paidOnline')}</span>
+                      <span className="font-semibold">{kwd(d.closing.total)}</span>
+                    </li>
+                    {d.closing.refundNeeded.count ? (
+                      <li className="flex justify-between gap-3 text-red-800">
+                        <span>
+                          {t('admin.dailyReport.refundStillNeeded')} ({d.closing.refundNeeded.count})
+                        </span>
+                        <span className="font-semibold">− {kwd(d.closing.refundNeeded.total)}</span>
+                      </li>
+                    ) : null}
+                    {d.closing.refunded.count ? (
+                      <li className="flex justify-between gap-3">
+                        <span>
+                          {t('admin.dailyReport.refunded')} ({d.closing.refunded.count})
+                        </span>
+                        <span className="font-semibold">− {kwd(d.closing.refunded.total)}</span>
+                      </li>
+                    ) : null}
+                    <li className="flex justify-between gap-3 border-t border-gray-200 pt-1 font-bold">
+                      <span>{t('admin.dailyReport.kept')}</span>
+                      <span>{kwd(d.closing.net)}</span>
+                    </li>
+                  </ul>
+                  <p className="mt-1 text-xs text-gray-500">{t('admin.dailyReport.keptHint')}</p>
+                </div>
+              ) : null}
               <p className="mt-2 text-xs text-gray-500">{t('admin.dailyReport.closingHint')}</p>
-              <div className={`mt-3 rounded-xl p-3 text-sm ${d.paidAfterCancel.count ? 'bg-red-50 text-red-800' : 'bg-gray-50 text-gray-600'}`}>
-                <p className="font-bold">
-                  {d.paidAfterCancel.count ? '⚠ ' : ''}
-                  {t('admin.dailyReport.paidAfterCancel')}: {d.paidAfterCancel.count ? `${d.paidAfterCancel.count} · ${kwd(d.paidAfterCancel.total)}` : t('admin.dailyReport.none')}
-                </p>
-                {d.paidAfterCancel.count ? (
-                  <>
-                    <ul className="mt-1 space-y-0.5">
-                      {d.paidAfterCancel.orders.map((o) => (
-                        <li key={o.id} className="flex justify-between gap-3 tabular-nums">
-                          <span>
-                            {o.orderNumber} · {methodName(o.method)} · {timeOf(o.paidAt, d.timeZone, lang)}
-                          </span>
-                          <span className="font-semibold">{kwd(o.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-1 text-xs">{t('admin.dailyReport.paidAfterCancelHint')}</p>
-                  </>
+              <RefundList
+                list={d.paidAfterCancel}
+                title={t('admin.dailyReport.paidAfterCancel')}
+                hint={t(canDecide ? 'admin.dailyReport.paidAfterCancelHint' : 'admin.dailyReport.paidAfterCancelHintBranch')}
+                emptyText={t('admin.dailyReport.none')}
+                row={(o) => `${o.orderNumber} · ${methodName(o.method)} · ${timeOf(o.paidAt, d.timeZone, lang)}`}
+              />
+              {d.cancelledAfterPaying.count ? (
+                <RefundList
+                  list={d.cancelledAfterPaying}
+                  title={t('admin.dailyReport.cancelledAfterPaying')}
+                  hint={t(canDecide ? 'admin.dailyReport.cancelledAfterPayingHint' : 'admin.dailyReport.cancelledAfterPayingHintBranch')}
+                  row={(o) => `${o.orderNumber} · ${methodName(o.method)} · ${timeOf(o.paidAt, d.timeZone, lang)}`}
+                />
+              ) : null}
+              <div className="no-print mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                <Link to={`/r/${slug}/admin/closing`} className="text-sm font-semibold text-brand">
+                  {t('admin.dailyReport.openClosing')}
+                </Link>
+                {canDecide && d.closing.refundNeeded.count ? (
+                  <Link to={`/r/${slug}/admin/orders`} className="text-sm font-semibold text-brand">
+                    {t('admin.dailyReport.openOrders')}
+                  </Link>
                 ) : null}
               </div>
-              <Link to={`/r/${slug}/admin/closing`} className="no-print mt-3 inline-block text-sm font-semibold text-brand">
-                {t('admin.dailyReport.openClosing')}
-              </Link>
             </Card>
 
             <Card title={t('admin.dailyReport.source')}>
@@ -340,6 +375,29 @@ const Stat = ({ label, value, hint }) => (
     <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
     <p className="mt-1.5 text-2xl font-extrabold text-gray-900 tabular-nums">{value}</p>
     {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+  </div>
+);
+
+/** Payments to give back, of one kind: red while there are any, grey "none" (when given an emptyText) otherwise. */
+const RefundList = ({ list, title, hint, emptyText, row }) => (
+  <div className={`mt-3 rounded-xl p-3 text-sm ${list.count ? 'bg-red-50 text-red-800' : 'bg-gray-50 text-gray-600'}`}>
+    <p className="font-bold">
+      {list.count ? '⚠ ' : ''}
+      {title}: {list.count ? `${list.count} · ${kwd(list.total)}` : emptyText}
+    </p>
+    {list.count ? (
+      <>
+        <ul className="mt-1 space-y-0.5">
+          {list.orders.map((o) => (
+            <li key={o.id} className="flex justify-between gap-3 tabular-nums">
+              <span>{row(o)}</span>
+              <span className="font-semibold">{kwd(o.amount)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs">{hint}</p>
+      </>
+    ) : null}
   </div>
 );
 

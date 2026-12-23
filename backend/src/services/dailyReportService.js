@@ -9,7 +9,7 @@ import { report } from './reportService.js';
  *
  * It computes no sales figure of its own. Orders, sales, averages, cancellations, payment methods, channels,
  * delivery/pickup and best sellers are the Reports page's (reportService.report over that single day), and the
- * money taken online and the paid-after-cancel orders are the Closing sheet's (closingService.closing). So the
+ * money taken online, its refunds and what is kept are the Closing sheet's (closingService.closing). So the
  * three pages can never disagree about the same day. Only the support inbox's figures are read here, because no
  * other page counts them per day.
  *
@@ -130,6 +130,13 @@ const inboxFor = async ({ window, now }) => {
   };
 };
 
+/** Closing-sheet payments as a short list with their count and total. */
+const refundList = (rows) => ({
+  count: rows.length,
+  total: Number(rows.reduce((sum, p) => sum + p.amount, 0).toFixed(3)),
+  orders: rows.map(({ id, orderNumber, paidAt, amount, method, reference, branch: b }) => ({ id, orderNumber, paidAt, amount, method, reference, branch: b })),
+});
+
 export const dailyReport = async ({ date, branchId } = {}, viewer = null, now = new Date()) => {
   const { day, timeZone, window } = await dayWindow(date, now);
   const branch = branchFor(viewer, branchId);
@@ -146,7 +153,9 @@ export const dailyReport = async ({ date, branchId } = {}, viewer = null, now = 
   ]);
 
   const { sales, orders, menu, payments } = figures;
-  const refunds = sheet.payments.filter((p) => p.refundNeeded);
+  // The Closing sheet's "refund needed" payments, in its two kinds: paid after the cancel (the payment arrived late,
+  // marked in the database and shown as urgent in Orders and Inbox), and paid first, then cancelled by staff.
+  const owed = sheet.payments.filter((p) => p.refundNeeded);
   return {
     date: day,
     timeZone,
@@ -166,19 +175,20 @@ export const dailyReport = async ({ date, branchId } = {}, viewer = null, now = 
     channels: orders.byChannel,
     orderTypes: orders.byType,
     topItems: menu.topByQuantity.slice(0, 5).map(({ nameEn, nameAr, quantity, revenue }) => ({ nameEn, nameAr, quantity, revenue })),
-    // Money taken online that day, by when it was paid, as the Closing sheet lists it.
+    // Money taken online that day, by when it was paid, as the Closing sheet lists it, and what of it the restaurant
+    // keeps: total − refund still needed − refunded = net. The orders behind the two refund lines are cancelled, so
+    // the day's sales never counted them; these lines are the difference between the money taken and the sales.
     closing: {
       payments: sheet.totals.count,
       total: sheet.totals.total,
       byMethod: sheet.totals.byMethod,
+      refundNeeded: sheet.totals.refundNeeded,
+      refunded: sheet.totals.refunded,
       net: sheet.totals.net,
       notPaidOnline: sheet.notPaidOnline,
     },
-    paidAfterCancel: {
-      count: sheet.totals.refundNeeded.count,
-      total: sheet.totals.refundNeeded.total,
-      orders: refunds.map(({ id, orderNumber, paidAt, amount, method, reference, branch: b }) => ({ id, orderNumber, paidAt, amount, method, reference, branch: b })),
-    },
+    paidAfterCancel: refundList(owed.filter((p) => p.latePayment)),
+    cancelledAfterPaying: refundList(owed.filter((p) => !p.latePayment)),
     complaints,
     // Null when a branch is picked (or for a branch account): chats belong to the whole restaurant.
     inbox,
@@ -211,6 +221,10 @@ const WORDS = {
     waiting: 'chats waiting',
     late: 'team requests not answered within 15 min',
     refund: 'Paid after cancel (refund needed)',
+    refundCancelled: 'Paid, then cancelled (refund needed)',
+    refunded: 'Refunded',
+    paidOnline: 'Paid online',
+    kept: 'kept after refunds',
     none: 'none',
     methods: { KNET: 'KNET', CARD: 'Card', APPLE_PAY: 'Apple Pay', CASH: 'Cash', WHATSAPP: 'WhatsApp' },
   },
@@ -236,6 +250,10 @@ const WORDS = {
     waiting: 'محادثات بانتظار الرد',
     late: 'طلبات تواصل مع الفريق لم يُرد عليها خلال 15 دقيقة',
     refund: 'دُفعت بعد الإلغاء (يلزم الاسترداد)',
+    refundCancelled: 'دُفعت ثم أُلغيت (يلزم الاسترداد)',
+    refunded: 'تم استردادها',
+    paidOnline: 'مدفوع أونلاين',
+    kept: 'المتبقي بعد الاسترداد',
     none: 'لا يوجد',
     methods: { KNET: 'كي نت', CARD: 'بطاقة', APPLE_PAY: 'Apple Pay', CASH: 'كاش', WHATSAPP: 'واتساب' },
   },
@@ -268,6 +286,11 @@ export const dailyText = (daily, { lang = 'en', restaurant = null } = {}) => {
     `${w.complaints}: ${daily.complaints.new} ${w.newC} · ${daily.complaints.open} ${w.openC}`,
   ];
   if (daily.inbox) lines.push(`${w.inbox}: ${daily.inbox.chatsWaiting} ${w.waiting} · ${daily.inbox.teamRequests.late} ${w.late}`);
+  const { closing } = daily;
   if (daily.paidAfterCancel.count) lines.push(`⚠ ${w.refund}: ${daily.paidAfterCancel.count} · ${kwd(daily.paidAfterCancel.total)}`);
+  if (daily.cancelledAfterPaying.count) lines.push(`⚠ ${w.refundCancelled}: ${daily.cancelledAfterPaying.count} · ${kwd(daily.cancelledAfterPaying.total)}`);
+  if (closing.refunded.count) lines.push(`↩ ${w.refunded}: ${closing.refunded.count} · ${kwd(closing.refunded.total)}`);
+  // With refunds, the money taken online is more than what the day keeps: say both.
+  if (closing.refundNeeded.count || closing.refunded.count) lines.push(`${w.paidOnline}: ${kwd(closing.total)} · ${w.kept}: ${kwd(closing.net)}`);
   return lines.join('\n');
 };
