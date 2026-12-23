@@ -205,11 +205,10 @@ const WORDS = {
     pickup: 'Pickup',
     top: 'Top items',
     complaints: 'Complaints',
-    newC: 'new',
-    openC: 'open',
+    complaintCounts: (fresh, open) => `${fresh} new · ${open} open`,
     inbox: 'Inbox',
-    waiting: 'chats waiting',
-    late: 'team requests not answered within 15 min',
+    waiting: { one: '{n} chat waiting', other: '{n} chats waiting' },
+    late: { one: '{n} team request not answered within 15 min', other: '{n} team requests not answered within 15 min' },
     refund: 'Paid after cancel (refund needed)',
     none: 'none',
     methods: { KNET: 'KNET', CARD: 'Card', APPLE_PAY: 'Apple Pay', CASH: 'Cash', WHATSAPP: 'WhatsApp' },
@@ -230,11 +229,27 @@ const WORDS = {
     pickup: 'استلام',
     top: 'الأكثر مبيعاً',
     complaints: 'الشكاوى',
-    newC: 'جديدة',
-    openC: 'مفتوحة',
+    // Name first, then the number, as in "توصيل 3": it reads the same for any count.
+    complaintCounts: (fresh, open) => `جديدة ${fresh} · مفتوحة ${open}`,
     inbox: 'صندوق الرسائل',
-    waiting: 'محادثات بانتظار الرد',
-    late: 'طلبات تواصل مع الفريق لم يُرد عليها خلال 15 دقيقة',
+    // Arabic counts change the noun: 1 and 2 have their own words, 3–10 take the plural, 11–99 the singular
+    // (accusative), 100 and up the singular again.
+    waiting: {
+      zero: 'لا توجد محادثات بانتظار الرد',
+      one: 'محادثة واحدة بانتظار الرد',
+      two: 'محادثتان بانتظار الرد',
+      few: '{n} محادثات بانتظار الرد',
+      many: '{n} محادثة بانتظار الرد',
+      other: '{n} محادثة بانتظار الرد',
+    },
+    late: {
+      zero: 'لا توجد طلبات تواصل مع الفريق بلا رد بعد 15 دقيقة',
+      one: 'طلب تواصل واحد مع الفريق بلا رد بعد 15 دقيقة',
+      two: 'طلبا تواصل مع الفريق بلا رد بعد 15 دقيقة',
+      few: '{n} طلبات تواصل مع الفريق بلا رد بعد 15 دقيقة',
+      many: '{n} طلباً للتواصل مع الفريق بلا رد بعد 15 دقيقة',
+      other: '{n} طلب تواصل مع الفريق بلا رد بعد 15 دقيقة',
+    },
     refund: 'دُفعت بعد الإلغاء (يلزم الاسترداد)',
     none: 'لا يوجد',
     methods: { KNET: 'كي نت', CARD: 'بطاقة', APPLE_PAY: 'Apple Pay', CASH: 'كاش', WHATSAPP: 'واتساب' },
@@ -242,6 +257,12 @@ const WORDS = {
 };
 
 const kwd = (n) => `KWD ${(Number(n) || 0).toFixed(3)}`;
+/** "1 chat" / "2 chats", and the Arabic zero/one/two/few/many/other forms, by the language's own plural rules. */
+const counted = (lang, n, forms) => {
+  const count = Number(n) || 0;
+  const form = forms[new Intl.PluralRules(lang).select(count)] ?? forms.other;
+  return form.replace('{n}', String(count));
+};
 const nameIn = (row, lang) => (lang === 'ar' ? row?.nameAr || row?.nameEn : row?.nameEn || row?.nameAr) || '';
 
 /**
@@ -249,7 +270,8 @@ const nameIn = (row, lang) => (lang === 'ar' ? row?.nameAr || row?.nameEn : row?
  * the message and the page always say the same.
  */
 export const dailyText = (daily, { lang = 'en', restaurant = null } = {}) => {
-  const w = WORDS[lang] || WORDS.en;
+  if (!WORDS[lang]) lang = 'en';
+  const w = WORDS[lang];
   const s = daily.sales;
   const where = daily.branchId ? nameIn(daily.branch, lang) || daily.branchId : w.all;
   const head = [w.title, nameIn(restaurant, lang), where].filter(Boolean).join(' · ');
@@ -265,9 +287,11 @@ export const dailyText = (daily, { lang = 'en', restaurant = null } = {}) => {
     `${w.website} ${daily.channels.WEB.orders} · ${w.whatsapp} ${daily.channels.WHATSAPP.orders}`,
     `${w.delivery} ${daily.orderTypes.DELIVERY.orders} · ${w.pickup} ${daily.orderTypes.PICKUP.orders}`,
     `${w.top}: ${top}`,
-    `${w.complaints}: ${daily.complaints.new} ${w.newC} · ${daily.complaints.open} ${w.openC}`,
+    `${w.complaints}: ${w.complaintCounts(daily.complaints.new, daily.complaints.open)}`,
   ];
-  if (daily.inbox) lines.push(`${w.inbox}: ${daily.inbox.chatsWaiting} ${w.waiting} · ${daily.inbox.teamRequests.late} ${w.late}`);
+  if (daily.inbox) {
+    lines.push(`${w.inbox}: ${counted(lang, daily.inbox.chatsWaiting, w.waiting)} · ${counted(lang, daily.inbox.teamRequests.late, w.late)}`);
+  }
   if (daily.paidAfterCancel.count) lines.push(`⚠ ${w.refund}: ${daily.paidAfterCancel.count} · ${kwd(daily.paidAfterCancel.total)}`);
   return lines.join('\n');
 };

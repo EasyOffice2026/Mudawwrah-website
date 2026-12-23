@@ -136,8 +136,49 @@ test('the short text says the same as the report, in English', () => {
   assert.ok(text.includes('Delivery 3 · Pickup 1'));
   assert.ok(text.includes('Top items: Shawarma ×4, Fries ×3'));
   assert.ok(text.includes('Complaints: 3 new · 2 open'));
-  assert.ok(text.includes('Inbox: 2 chats waiting · 1 team requests not answered within 15 min'));
+  assert.ok(text.includes('Inbox: 2 chats waiting · 1 team request not answered within 15 min'));
   assert.ok(text.includes('Paid after cancel (refund needed): 1 · KWD 1.500'));
+});
+
+const inboxLine = (lang, chatsWaiting, late) =>
+  dailyText({ ...daily, inbox: { chatsWaiting, teamRequests: { late } } }, { lang }).split('\n').find((l) => l.startsWith(lang === 'ar' ? 'صندوق' : 'Inbox'));
+
+test('counts in the text are singular or plural as the number needs, in English', () => {
+  assert.equal(inboxLine('en', 0, 0), 'Inbox: 0 chats waiting · 0 team requests not answered within 15 min');
+  assert.equal(inboxLine('en', 1, 1), 'Inbox: 1 chat waiting · 1 team request not answered within 15 min');
+  assert.equal(inboxLine('en', 2, 3), 'Inbox: 2 chats waiting · 3 team requests not answered within 15 min');
+  assert.equal(inboxLine('en', 21, 101), 'Inbox: 21 chats waiting · 101 team requests not answered within 15 min');
+});
+
+test('and in Arabic, with its own words for none, one and two, and the right noun for 3–10, 11–99 and 100', () => {
+  const chats = (n) => inboxLine('ar', n, 0).split(': ')[1].split(' · ')[0];
+  const late = (n) => inboxLine('ar', 0, n).split(' · ')[1];
+  assert.deepEqual([0, 1, 2, 3, 10, 11, 99, 100, 103].map(chats), [
+    'لا توجد محادثات بانتظار الرد',
+    'محادثة واحدة بانتظار الرد',
+    'محادثتان بانتظار الرد',
+    '3 محادثات بانتظار الرد',
+    '10 محادثات بانتظار الرد',
+    '11 محادثة بانتظار الرد',
+    '99 محادثة بانتظار الرد',
+    '100 محادثة بانتظار الرد',
+    '103 محادثات بانتظار الرد',
+  ]);
+  assert.deepEqual([0, 1, 2, 5, 15, 200].map(late), [
+    'لا توجد طلبات تواصل مع الفريق بلا رد بعد 15 دقيقة',
+    'طلب تواصل واحد مع الفريق بلا رد بعد 15 دقيقة',
+    'طلبا تواصل مع الفريق بلا رد بعد 15 دقيقة',
+    '5 طلبات تواصل مع الفريق بلا رد بعد 15 دقيقة',
+    '15 طلباً للتواصل مع الفريق بلا رد بعد 15 دقيقة',
+    '200 طلب تواصل مع الفريق بلا رد بعد 15 دقيقة',
+  ]);
+  const text = dailyText(daily, { lang: 'ar' });
+  assert.ok(text.includes('الشكاوى: جديدة 3 · مفتوحة 2'), 'complaints read name then number, like the other lines');
+  assert.ok(text.includes('صندوق الرسائل: محادثتان بانتظار الرد · طلب تواصل واحد مع الفريق بلا رد بعد 15 دقيقة'));
+});
+
+test('an unknown language falls back to English, counts included', () => {
+  assert.equal(inboxLine('en', 1, 2), dailyText({ ...daily, inbox: { chatsWaiting: 1, teamRequests: { late: 2 } } }, { lang: 'fr' }).split('\n').find((l) => l.startsWith('Inbox')));
 });
 
 test('in Arabic, with Arabic names where there are any; a branch has no inbox line, a clean day no refund line', () => {
