@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { api, apiError } from '../../lib/api';
 import { dateTime } from '../../lib/format';
 import { botPaused, displayPhone, hoursMinutes, replyTimeLeft, senderOf } from '../../lib/inbox';
+import RefundAlerts from '../components/RefundAlerts.jsx';
 
 // The inbox follows new messages while it is open.
 const POLL_MS = 10_000;
@@ -20,6 +21,8 @@ export default function Inbox() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-extrabold">{t('admin.inbox.title')}</h1>
+      {/* Urgent before any chat: a customer paid for an order that was already cancelled. */}
+      <RefundAlerts />
       <div className="flex gap-2">
         <button type="button" className={tab === 'chats' ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab('chats')}>
           {t('admin.inbox.chats')}

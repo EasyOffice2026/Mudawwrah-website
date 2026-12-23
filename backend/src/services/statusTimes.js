@@ -21,7 +21,10 @@ export const statusStamp = (order, status, at = new Date()) => {
   return column && !order?.[column] ? { [column]: at } : {};
 };
 
-/** Why an order was cancelled. POS_DECLINED is set by the Foodics webhook, never chosen by staff. */
+/**
+ * Why an order was cancelled. POS_DECLINED is set by the Foodics webhook and WHATSAPP_CUSTOMER by the WhatsApp bot
+ * (the customer cancelled an unpaid order in the chat); staff never choose either.
+ */
 export const CANCEL_REASONS = [
   'CUSTOMER_REQUEST',
   'OUT_OF_STOCK',
@@ -32,4 +35,4 @@ export const CANCEL_REASONS = [
   'TEST',
   'OTHER',
 ];
-export const SYSTEM_CANCEL_REASONS = ['POS_DECLINED'];
+export const SYSTEM_CANCEL_REASONS = ['POS_DECLINED', 'WHATSAPP_CUSTOMER'];

@@ -287,7 +287,8 @@ export const feed = async ({ since } = {}, viewer = null) => {
       },
     }),
     prisma.order.aggregate({ where: scope, _max: { updatedAt: true } }),
-    since ? prisma.order.count({ where: { ...scope, ...arrivedAfter(since) } }) : 0,
+    // A cancelled order is not news for the kitchen: one cancelled before it was paid, or paid after it was cancelled.
+    since ? prisma.order.count({ where: { ...scope, status: { not: 'CANCELLED' }, ...arrivedAfter(since) } }) : 0,
     prisma.order.groupBy({
       by: ['branchId'],
       where: { ...scope, status: 'PENDING', createdAt: { gt: new Date(Date.now() - WAITING_WINDOW_MS) } },
@@ -369,6 +370,14 @@ export const updateStatus = async (id, status, viewer = null, { cancelReason, ca
   // Until the gateway confirms the money, the order is not the restaurant's to confirm or cancel.
   if (isAwaitingPayment(current)) throw new HttpError(409, 'This order is waiting for its online payment');
   if (current.status === status) return current;
+  // A payment that came in after the cancel is decided with its own buttons (refunded, or made after all), so the
+  // kitchen, the printer and Foodics are told properly; a refunded one is never brought back.
+  if (current.status === 'CANCELLED' && current.refundStatus === 'NEEDED') {
+    throw new HttpError(409, 'A payment arrived after this order was cancelled. Choose "Refunded" or "Make it after all" instead.', { code: 'REFUND_DECISION_NEEDED' });
+  }
+  if (current.status === 'CANCELLED' && current.refundStatus === 'REFUNDED') {
+    throw new HttpError(409, 'The payment for this order was refunded. Please place a new order instead.', { code: 'REFUNDED' });
+  }
   const restored = current.status === 'CANCELLED' && status !== 'CANCELLED';
   const order = await prisma.order.update({
     where: { id },

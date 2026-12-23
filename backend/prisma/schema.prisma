@@ -298,6 +298,15 @@ model Order {
   paymentProvider String?
   paymentRef      String?
   paymentUrl      String?
+  /// When the payment link stops working (Tap's charge expiry, Admin → Settings "paymentLinkMinutes").
+  paymentExpiresAt DateTime?
+  /// Money captured for an order that was already cancelled: NEEDED (it never goes to the kitchen, the printer or
+  /// Foodics; staff decide), then REFUNDED (given back in Tap) or KEPT (made after all). Null for any other order.
+  refundStatus    String?
+  refundNeededAt  DateTime?
+  refundDecidedAt DateTime?
+  refundDecidedBy String?
+  refundNote      String?
   /// Set once the order exists in Foodics; the error is kept when the push
   /// failed so staff can see it on the ticket and retry.
   foodicsOrderId  String?
@@ -396,6 +405,7 @@ model Order {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, paidAt])
   @@index([tenantId, customerPhone])
+  @@index([tenantId, refundStatus])
 }
 
 model OrderFeedback {

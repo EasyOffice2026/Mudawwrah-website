@@ -48,6 +48,14 @@ test('opens a Tap charge for the order total with every payment method, and retu
   assert.equal(call.body.metadata.udf1, 'ar');
   // The marketplace merchant is only sent when one is configured.
   assert.equal(call.body.merchant, undefined);
+  // No expiry asked for: Tap's own default applies.
+  assert.equal(call.body.transaction, undefined);
+});
+
+test('a link with an expiry asks Tap to stop taking payment after that many minutes', async () => {
+  answer(200, { id: 'chg_e', status: 'INITIATED', transaction: { url: 'https://checkout.tap.company/?token=e' } });
+  await tap.createPaymentLink({ order, lang: 'en', callbackUrl: 'https://api.test/cb', expiresInMinutes: 60 });
+  assert.deepEqual(calls[0].body.transaction, { expiry: { period: 60, type: 'MINUTE' } });
 });
 
 test('the method chosen at checkout opens directly: KNET to the KNET page, a card to the card form', async () => {

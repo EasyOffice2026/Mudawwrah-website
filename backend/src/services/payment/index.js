@@ -3,6 +3,7 @@ import { HttpError } from '../../middleware/error.js';
 import { prisma } from '../../prisma.js';
 import { currentTenant, runWithTenant } from '../../tenantContext.js';
 import { announce } from '../orderEvents.js';
+import { getAll as getSettings, paymentLinkMinutes } from '../settingService.js';
 import { statusStamp } from '../statusTimes.js';
 import * as mock from './mock.js';
 import * as myfatoorah from './myfatoorah.js';
@@ -34,26 +35,120 @@ export const isOnlinePaymentEnabled = (customerPhone) => {
 
 const callbackUrl = (provider) => `${config.apiUrl}/api/payments/${provider.name}/callback`;
 
-/** Creates a hosted payment link for an order and stores the provider reference on it. */
+/**
+ * Creates a hosted payment link for an order and stores the provider reference on it. The link expires after the
+ * restaurant's paymentLinkMinutes (default 60; Tap takes 5 to 60), and the order keeps when.
+ */
 export const startPayment = async (order, lang = 'en') => {
   const provider = getProvider();
   if (!isOnlinePaymentEnabled(order.customerPhone)) return null;
+  const minutes = paymentLinkMinutes(await getSettings());
   const { url, reference } = await provider.createPaymentLink({
     order,
     lang,
     callbackUrl: callbackUrl(provider),
+    expiresInMinutes: minutes,
   });
+  const expiresAt = new Date(Date.now() + minutes * 60_000);
   await prisma.order.update({
     where: { id: order.id },
     data: {
       paymentProvider: provider.name,
       paymentRef: reference,
       paymentUrl: url,
+      paymentExpiresAt: expiresAt,
       paymentStatus: 'PENDING',
       paymentMethod: 'KNET',
     },
   });
-  return { url, reference, provider: provider.name };
+  return { url, reference, provider: provider.name, expiresAt };
+};
+
+/** How each gateway is asked about one of its own payments, from the reference stored on the order. */
+export const lookupFor = (order) => (order.paymentProvider === 'myfatoorah' ? { invoiceId: order.paymentRef } : { paymentId: order.paymentRef });
+
+const withItems = (id) => prisma.order.findUnique({ where: { id }, include: { items: true } });
+
+/**
+ * Records what the gateway said about an order's payment. Every write is conditional on the order being exactly as
+ * it was read (status and payment status): a cancel on WhatsApp at the same moment, or the gateway's second notice
+ * of the same payment, then changes nothing here, and the payment is decided again on the order as it is now.
+ *
+ * - Paid, order still open: paid, confirmed, printable, and the kitchen's.
+ * - Paid, order already cancelled: the money is recorded and the order is marked refundStatus NEEDED. It stays
+ *   cancelled, never prints, never goes to Foodics, and staff decide (Orders and Inbox show it as urgent). No refund
+ *   is made automatically.
+ * - Failed: a website order still waiting is cancelled; an order already cancelled only notes it, and nobody is told.
+ */
+export const applyPaymentStatus = async (order, status, attempt = 0) => {
+  if (order.paymentStatus === 'PAID' || order.paymentStatus === 'REFUNDED') return { order, alreadyProcessed: true };
+  if (!status.paid && !status.failed) return { order, pending: true };
+  // The charge must be for this order's total; anything else is not a payment of it.
+  if (status.paid && status.amount !== undefined && Math.abs(status.amount - Number(order.total)) > 0.0005) {
+    console.error(`[payment] ${order.orderNumber}: charged ${status.amount}, order total ${order.total}`);
+    return { order, pending: true };
+  }
+
+  const write = async (data) => {
+    const { count } = await prisma.order.updateMany({
+      where: { id: order.id, status: order.status, paymentStatus: order.paymentStatus },
+      data,
+    });
+    return count ? withItems(order.id) : null;
+  };
+  const decideAgain = async () => {
+    if (attempt >= 2) throw new HttpError(409, 'The order changed while its payment was being recorded. Please try again.');
+    return applyPaymentStatus(await withItems(order.id), status, attempt + 1);
+  };
+
+  if (status.paid && order.status === 'CANCELLED') {
+    const at = new Date();
+    const kept = await write({
+      paymentStatus: 'PAID',
+      ...(status.method ? { paymentMethod: status.method } : {}),
+      paidAt: at,
+      paymentUrl: null,
+      refundStatus: 'NEEDED',
+      refundNeededAt: at,
+    });
+    if (!kept) return decideAgain();
+    // Said loudly as well, for the server's log.
+    console.error(`[payment] REFUND NEEDED: ${order.orderNumber} was paid (${status.reference}) after it was cancelled`);
+    // The open order screens refresh, so the urgent notice shows at once (a cancelled order never chimes).
+    announce(kept.tenantId, kept.branchId);
+    return { order: kept, refundNeeded: true };
+  }
+
+  if (status.paid) {
+    const updated = await write({
+      paymentStatus: 'PAID',
+      // How they really paid (the link was opened as "KNET" whatever the customer then chose).
+      ...(status.method ? { paymentMethod: status.method } : {}),
+      paidAt: new Date(),
+      // Paid: now the kitchen's printer may print it (an unpaid online order never does).
+      printQueuedAt: order.printQueuedAt || new Date(),
+      ...(order.status === 'PENDING' ? { status: 'CONFIRMED', ...statusStamp(order, 'CONFIRMED') } : {}),
+    });
+    if (!updated) return decideAgain();
+    // A payment just confirmed makes the order the kitchen's: tell the open screens now.
+    announce(updated.tenantId, updated.branchId);
+    return { order: updated, paid: true, failed: false };
+  }
+
+  // Failed. An order already cancelled (on WhatsApp, or by an earlier notice) stays as it is; nobody is told again.
+  if (order.status === 'CANCELLED') {
+    if (order.paymentStatus === 'FAILED') return { order, alreadyCancelled: true };
+    const noted = await write({ paymentStatus: 'FAILED', paymentUrl: null });
+    if (!noted) return decideAgain();
+    return { order: noted, alreadyCancelled: true };
+  }
+  const updated = await write({
+    paymentStatus: 'FAILED',
+    // A website order that was never paid is cancelled, so it never reaches the kitchen.
+    ...(order.channel === 'WEB' && order.status === 'PENDING' ? { status: 'CANCELLED', ...statusStamp(order, 'CANCELLED') } : {}),
+  });
+  if (!updated) return decideAgain();
+  return { order: updated, paid: false, failed: true };
 };
 
 /**
@@ -102,47 +197,5 @@ export const handleCallback = async (providerName, query) => {
   if (provider.name === 'tap' && order.paymentRef && status.reference && order.paymentRef !== String(status.reference)) {
     throw new HttpError(404, 'Order for this payment was not found');
   }
-  if (order.paymentStatus === 'PAID') return { order, alreadyProcessed: true };
-  if (!status.paid && !status.failed) return { order, pending: true };
-  // The charge must be for this order's total; anything else is not a payment of it.
-  if (status.paid && status.amount !== undefined && Math.abs(status.amount - Number(order.total)) > 0.0005) {
-    console.error(`[payment] ${order.orderNumber}: charged ${status.amount}, order total ${order.total}`);
-    return { order, pending: true };
-  }
-  // Paid after the order was cancelled: the money is recorded, the order is not brought back, and
-  // the restaurant has to refund it. Said loudly because nothing else will notice.
-  if (status.paid && order.status === 'CANCELLED') {
-    console.error(`[payment] REFUND NEEDED: ${order.orderNumber} was paid (${status.reference}) after it was cancelled`);
-    const kept = await prisma.order.update({
-      where: { id: order.id },
-      data: { paymentStatus: 'PAID', paidAt: new Date() },
-      include: { items: true },
-    });
-    return { order: kept, refundNeeded: true };
-  }
-
-  const updated = await prisma.order.update({
-    where: { id: order.id },
-    data: status.paid
-      ? {
-          paymentStatus: 'PAID',
-          // How they really paid (the link was opened as "KNET" whatever the customer then chose).
-          ...(status.method ? { paymentMethod: status.method } : {}),
-          paidAt: new Date(),
-          // Paid: now the kitchen's printer may print it (an unpaid online order never does).
-          printQueuedAt: order.printQueuedAt || new Date(),
-          ...(order.status === 'PENDING' ? { status: 'CONFIRMED', ...statusStamp(order, 'CONFIRMED') } : {}),
-        }
-      : {
-          paymentStatus: 'FAILED',
-          // A website order that was never paid is cancelled, so it never reaches the kitchen.
-          ...(order.channel === 'WEB' && order.status === 'PENDING'
-            ? { status: 'CANCELLED', ...statusStamp(order, 'CANCELLED') }
-            : {}),
-        },
-    include: { items: true },
-  });
-  // A payment just confirmed makes the order the kitchen's: tell the open screens now.
-  if (status.paid) announce(updated.tenantId, updated.branchId);
-  return { order: updated, paid: status.paid, failed: status.failed };
+  return applyPaymentStatus(order, status);
 };

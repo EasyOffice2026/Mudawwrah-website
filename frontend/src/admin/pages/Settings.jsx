@@ -21,6 +21,8 @@ const NUMBER_FIELDS = [
   ['taxPercent', 'Tax (%)'],
   // Reports count a delivery as late past this many minutes after the order was placed.
   ['lateAfterMinutes', 'Late delivery after (minutes)'],
+  // How long a new online payment link (Tap) works before it expires: 5 to 60 minutes, default 60.
+  ['paymentLinkMinutes', 'Payment link valid for (minutes, 5–60)'],
 ];
 
 // The ways to pay the checkout can offer. KNET, card and Apple Pay go to the online payment page where one is set

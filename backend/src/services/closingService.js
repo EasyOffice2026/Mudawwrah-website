@@ -56,6 +56,7 @@ export const closing = async ({ date, branchId } = {}, viewer = null, now = new 
         paymentMethod: true,
         paymentRef: true,
         status: true,
+        refundStatus: true,
         customerName: true,
         branch: { select: { id: true, nameEn: true, nameAr: true } },
       },
@@ -71,16 +72,22 @@ export const closing = async ({ date, branchId } = {}, viewer = null, now = new 
   const byMethod = {};
   const byBranch = {};
   const refundNeeded = { count: 0, total: 0 };
+  const refunded = { count: 0, total: 0 };
   const payments = paid.map((order) => {
     const amount = Number(order.total);
     add(byMethod, order.paymentMethod, amount);
     const branchKey = order.branch?.id || 'none';
     add(byBranch, branchKey, amount);
     byBranch[branchKey].branch = order.branch || null;
-    const refund = order.status === 'CANCELLED';
-    if (refund) {
-      refundNeeded.count += 1;
-      refundNeeded.total = round3(refundNeeded.total + amount);
+    // Money taken for a cancelled order is counted once, here, as a payment of this day, and set against the net:
+    // still to give back (refund needed), or given back already (staff marked it refunded). Reports never count it as
+    // a sale, since the order is cancelled.
+    const wasRefunded = order.status === 'CANCELLED' && order.refundStatus === 'REFUNDED';
+    const refund = order.status === 'CANCELLED' && !wasRefunded;
+    const bucket = wasRefunded ? refunded : refund ? refundNeeded : null;
+    if (bucket) {
+      bucket.count += 1;
+      bucket.total = round3(bucket.total + amount);
     }
     return {
       id: order.id,
@@ -92,6 +99,9 @@ export const closing = async ({ date, branchId } = {}, viewer = null, now = new 
       customerName: order.customerName,
       branch: order.branch || null,
       refundNeeded: refund,
+      refunded: wasRefunded,
+      // Paid after it was cancelled (the payment arrived late), as opposed to cancelled by staff after paying.
+      latePayment: Boolean(order.refundStatus),
     };
   });
 
@@ -107,8 +117,9 @@ export const closing = async ({ date, branchId } = {}, viewer = null, now = new 
       byMethod,
       byBranch: Object.values(byBranch),
       refundNeeded,
-      // What the restaurant keeps of the day's payments once the refunds are made.
-      net: round3(total - refundNeeded.total),
+      refunded,
+      // What the restaurant keeps of the day's payments once the refunds are made (and those already made).
+      net: round3(total - refundNeeded.total - refunded.total),
     },
     notPaidOnline: { count: others.length, total: round3(others.reduce((sum, o) => sum + Number(o.total), 0)) },
   };

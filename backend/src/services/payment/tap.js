@@ -86,7 +86,7 @@ const localPhone = (phone) => String(phone).replace(/\D/g, '').replace(/^965/, '
 const SOURCES = { KNET: 'src_kw.knet', CARD: 'src_card' };
 export const sourceFor = (paymentMethod) => SOURCES[String(paymentMethod || '').toUpperCase()] || 'src_all';
 
-export const createPaymentLink = async ({ order, lang, callbackUrl }) => {
+export const createPaymentLink = async ({ order, lang, callbackUrl, expiresInMinutes }) => {
   const { merchantId, currency } = config.payment.tap;
   const [firstName, ...rest] = String(order.customerName || 'Customer').trim().split(/\s+/);
   const charge = await request('POST', '/v2/charges', {
@@ -110,6 +110,8 @@ export const createPaymentLink = async ({ order, lang, callbackUrl }) => {
     redirect: { url: callbackUrl },
     // The language of the hosted page.
     metadata: { udf1: lang === 'ar' ? 'ar' : 'en' },
+    // After this the link no longer takes a payment (Tap: 5 to 60 minutes; its own default is 30).
+    ...(expiresInMinutes ? { transaction: { expiry: { period: expiresInMinutes, type: 'MINUTE' } } } : {}),
   });
   const url = charge?.transaction?.url;
   if (!charge?.id || !url) throw new Error('Tap did not return a payment page');

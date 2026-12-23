@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   pickupWaitMinutes: '15',
   // An order not delivered within this many minutes of being placed counts as late in Reports.
   lateAfterMinutes: '45',
+  // How long a new online payment link (Tap) works before it expires. Tap accepts 5 to 60 minutes.
+  paymentLinkMinutes: '60',
   // Which payment methods the checkout offers, in the order shown. Cash is
   // off by default at the client's request; a restaurant that wants it back
   // adds CASH here from Admin -> Settings rather than needing a code change.
@@ -91,10 +93,30 @@ const assertTrackingIds = (values) => {
   }
 };
 
+/** Tap's charge expiry accepts 5 to 60 minutes. */
+export const PAYMENT_LINK_MINUTES = { min: 5, max: 60 };
+
+/** The payment link's lifetime in minutes from the settings: a whole number from 5 to 60, else the default 60. */
+export const paymentLinkMinutes = (settings) => {
+  const value = Number(settings?.paymentLinkMinutes);
+  if (!Number.isInteger(value)) return PAYMENT_LINK_MINUTES.max;
+  return Math.min(Math.max(value, PAYMENT_LINK_MINUTES.min), PAYMENT_LINK_MINUTES.max);
+};
+
+const assertPaymentLinkMinutes = (values) => {
+  const raw = values.paymentLinkMinutes;
+  if (raw === undefined || raw === null) return;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < PAYMENT_LINK_MINUTES.min || value > PAYMENT_LINK_MINUTES.max) {
+    throw new HttpError(400, `paymentLinkMinutes must be a whole number from ${PAYMENT_LINK_MINUTES.min} to ${PAYMENT_LINK_MINUTES.max}`);
+  }
+};
+
 export const updateMany = async (values) => {
   const tenantId = currentTenantId();
   if (!tenantId) throw new HttpError(400, 'No restaurant selected');
   assertTrackingIds(values);
+  assertPaymentLinkMinutes(values);
   const entries = Object.entries(values).filter(([, value]) => value !== undefined && value !== null);
   await prisma.$transaction(
     entries.map(([key, value]) =>
