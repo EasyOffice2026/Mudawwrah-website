@@ -1,3 +1,4 @@
+import { requireAdmin } from '../middleware/auth.js';
 import { HttpError } from '../middleware/error.js';
 import * as closingService from '../services/closingService.js';
 import * as dailyService from '../services/dailyReportService.js';
@@ -33,7 +34,8 @@ const dailyBranch = (value) => {
   return value;
 };
 
-// The owner's daily report, with its short text in both languages; branch accounts get their own branch only.
+// The owner's daily report, with its short text in both languages. The owner only (requireAdmin on the route):
+// branch accounts and other staff are refused.
 export const daily = async (req, res) => {
   const result = await dailyService.dailyReport({ date: req.query.date, branchId: dailyBranch(req.query.branchId) }, req.user);
   res.set('Cache-Control', 'no-store');
@@ -46,10 +48,25 @@ export const daily = async (req, res) => {
   });
 };
 
-// The same report as a short message, for the WhatsApp bot to send: by the key the bot already shares with the
-// support inbox (X-Support-Key), for the restaurant the request names.
+/**
+ * Who may read the short text: the WhatsApp bot, by the key it already shares with the support inbox
+ * (X-Support-Key), which sends it to the owner; otherwise only the signed-in owner of this restaurant (requireAdmin:
+ * no sign-in is 401, a branch account or other staff 403).
+ */
+export const botOrOwner = (req, res, next) => {
+  if (botKeyMatches(req.get('x-support-key'))) return next();
+  const steps = [...requireAdmin];
+  const step = (error) => {
+    if (error) return next(error);
+    const middleware = steps.shift();
+    if (!middleware) return next();
+    return Promise.resolve(middleware(req, res, step)).catch(next);
+  };
+  return step();
+};
+
+// The same report as a short message, for the restaurant the request names (botOrOwner on the route).
 export const dailyText = async (req, res) => {
-  if (!botKeyMatches(req.get('x-support-key'))) throw new HttpError(401, 'Unknown sender');
   const lang = req.query.lang === 'ar' ? 'ar' : 'en';
   const result = await dailyService.dailyReport({ date: req.query.date, branchId: dailyBranch(req.query.branchId) }, null);
   res.set('Cache-Control', 'no-store');

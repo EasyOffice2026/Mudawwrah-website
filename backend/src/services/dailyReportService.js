@@ -13,7 +13,8 @@ import { report } from './reportService.js';
  * three pages can never disagree about the same day. Only the support inbox's figures are read here, because no
  * other page counts them per day.
  *
- * A branch account only ever gets its own branch (branchFor, as on the Closing sheet). The inbox's chats and
+ * The report is the owner's only: the routes refuse branch accounts and other staff. branchFor (as on the Closing
+ * sheet) still keeps any branch account to its own branch, should one ever reach here. The inbox's chats and
  * "talk to our team" requests belong to no branch, so they are given for the whole restaurant only.
  */
 

@@ -281,17 +281,15 @@ test('one branch: its own figures and complaints about its orders; chats belong 
   assert.equal(body.inbox, null);
 });
 
-test('a branch account gets its own branch only, whatever it asks for; other staff and strangers get nothing', { skip }, async () => {
-  const own = await get(`/reports/daily?date=${DAY}&branchId=${ids.sabah}`, { token: ids.jahraDesk });
-  assert.equal(own.status, 200, JSON.stringify(own.body));
-  assert.equal(own.body.branchId, ids.jahra);
-  assert.equal(own.body.sales.orders, 3);
-  assert.equal(own.body.sales.revenue, 15.75);
-  assert.equal(own.body.paidAfterCancel.count, 0);
-  assert.deepEqual(own.body.complaints.openList.map((c) => c.ref), ['C-1']);
-  assert.equal(own.body.inbox, null);
-  assert.equal((await get(`/reports/daily?date=${DAY}`, { token: ids.staff })).status, 403);
+test('the owner only: a branch account and other staff get 403, whatever they ask for; strangers 401', { skip }, async () => {
+  for (const query of [`date=${DAY}`, `date=${DAY}&branchId=${ids.jahra}`, `date=${DAY}&branchId=${ids.sabah}`]) {
+    const desk = await get(`/reports/daily?${query}`, { token: ids.jahraDesk });
+    assert.equal(desk.status, 403, `branch account, ${query}`);
+    assert.equal(desk.body?.sales, undefined, 'no figures in a refusal');
+    assert.equal((await get(`/reports/daily?${query}`, { token: ids.staff })).status, 403, `staff, ${query}`);
+  }
   assert.equal((await get(`/reports/daily?date=${DAY}`)).status, 401);
+  assert.equal((await get(`/reports/daily?date=${DAY}`, { token: ids.owner })).status, 200);
 });
 
 test('a bad day, a future day and a bad branch are refused', { skip }, async () => {
@@ -310,11 +308,24 @@ test('the page gets the short text in both languages, the same the bot gets', { 
   assert.ok(bot.body.text.includes('الطلبات: 4'));
 });
 
-test("the bot's text needs the bot's key, and only ever tells the restaurant it names", { skip }, async () => {
+test("the text: the bot's key or the signed-in owner; a branch account and other staff get 403", { skip }, async () => {
   assert.equal((await get(`/reports/daily/text?date=${DAY}`)).status, 401);
   assert.equal((await get(`/reports/daily/text?date=${DAY}`, { key: 'wrong-key' })).status, 401);
-  // A signed-in owner is not the bot.
-  assert.equal((await get(`/reports/daily/text?date=${DAY}`, { token: ids.owner })).status, 401);
+  // The owner may read it as well, the same text the bot gets.
+  const owner = await get(`/reports/daily/text?date=${DAY}&lang=ar`, { token: ids.owner });
+  assert.equal(owner.status, 200, JSON.stringify(owner.body));
+  assert.equal(owner.body.text, (await get(`/reports/daily/text?date=${DAY}&lang=ar`, { key: KEY })).body.text);
+  for (const token of [ids.jahraDesk, ids.staff]) {
+    for (const query of [`date=${DAY}`, `date=${DAY}&branchId=${ids.jahra}`]) {
+      const refused = await get(`/reports/daily/text?${query}`, { token });
+      assert.equal(refused.status, 403, query);
+      assert.equal(refused.body?.text, undefined, 'no text in a refusal');
+    }
+    // A wrong key does not turn a branch account or staff into the bot.
+    assert.equal((await get(`/reports/daily/text?date=${DAY}`, { token, key: 'wrong-key' })).status, 403);
+  }
+  // The owner of one restaurant cannot read another's.
+  assert.equal((await get(`/reports/daily/text?date=${DAY}`, { token: ids.owner, tenant: 'dailyother' })).status, 403);
   const other = await get(`/reports/daily/text?date=${DAY}`, { key: KEY, tenant: 'dailyother' });
   assert.equal(other.status, 200);
   assert.ok(other.body.text.includes('Orders: 1 · Sales: KWD 99.000'));
@@ -360,9 +371,8 @@ test('after staff decide: refunded ones move to the Refunded line, one made afte
   assert.deepEqual([numbers(sabah.paidAfterCancel), numbers(sabah.cancelledAfterPaying)], [[], [ids.r4.number]]);
   assert.deepEqual(sabah.closing.refunded, { count: 1, total: 1.25 });
   assert.deepEqual([sabah.closing.net, sabah.sales.revenue], [0, 0]);
-  // A branch account gets the same for its own branch.
-  const desk = (await get(`/reports/daily?date=${REFUND_DAY}`, { token: ids.jahraDesk })).body;
-  assert.deepEqual([numbers(desk.paidAfterCancel), desk.closing.refunded, desk.closing.net], [[ids.r2.number], { count: 1, total: 0.75 }, 6]);
+  // A branch account sees its refunds on the Closing sheet, not here: the daily report is the owner's.
+  assert.equal((await get(`/reports/daily?date=${REFUND_DAY}`, { token: ids.jahraDesk })).status, 403);
 });
 
 test('the text says it too: both kinds of refund needed, what was refunded, and what the day kept', { skip }, async () => {

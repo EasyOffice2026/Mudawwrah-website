@@ -66,8 +66,6 @@ export default function App() {
         <Route path="sold-out" element={<SoldOut />} />
         {/* Branch managers close their own branch's day with it, so it belongs to the order desk too. */}
         <Route path="closing" element={<Closing />} />
-        {/* The owner's daily report; a branch account gets its own branch (the server decides, and refuses other staff). */}
-        <Route path="daily-report" element={<DailyReport />} />
         {/* Each branch sets up its own printer: a branch account sees its own station only (the server decides). */}
         <Route path="printing" element={<Printing />} />
         <Route element={<StaffOnly />}>
@@ -86,6 +84,15 @@ export default function App() {
             element={
               <AdminOnly>
                 <Users />
+              </AdminOnly>
+            }
+          />
+          {/* The owner's daily report: the owner only (the server refuses everyone else too). */}
+          <Route
+            path="daily-report"
+            element={
+              <AdminOnly>
+                <DailyReport />
               </AdminOnly>
             }
           />

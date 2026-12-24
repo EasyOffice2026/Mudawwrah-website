@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { api, apiError } from '../../lib/api';
 import { kwd, localized } from '../../lib/format';
-import { useAuth } from '../../store/auth';
 
 // The two hues the Reports page already uses (checked there with the dataviz validator against the white card).
 const FIRST = '#2a78d6';
@@ -18,17 +17,13 @@ const timeOf = (value, timeZone, lang) =>
 
 /**
  * The owner's daily report: one day, one branch or all, at a glance. Every sales figure comes from the server's
- * Reports and Closing services for that day, so this page, Reports and Daily closing always agree. A branch account
- * sees its own branch only (the server decides).
+ * Reports and Closing services for that day, so this page, Reports and Daily closing always agree. The owner's
+ * only: App.jsx and the server both refuse branch accounts and other staff.
  */
 export default function DailyReport() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { slug } = useParams();
-  const { user } = useAuth();
-  const canPickBranch = user?.role !== 'BRANCH';
-  // Who may press "Refunded in Tap" / "Make it after all" (the server checks it too); a branch account may not.
-  const canDecide = user?.role === 'ADMIN' || user?.role === 'STAFF';
   const [date, setDate] = useState(todayKey);
   const [branchId, setBranchId] = useState('');
   const [branches, setBranches] = useState([]);
@@ -39,8 +34,8 @@ export default function DailyReport() {
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    if (canPickBranch) api.get('/pickup-locations/all').then(({ data }) => setBranches(data)).catch(() => setBranches([]));
-  }, [canPickBranch]);
+    api.get('/pickup-locations/all').then(({ data }) => setBranches(data)).catch(() => setBranches([]));
+  }, []);
 
   useEffect(() => {
     if (!date) return;
@@ -76,7 +71,7 @@ export default function DailyReport() {
   };
 
   const d = daily;
-  const branchName = d?.branch ? localized(d.branch, 'name', lang) : canPickBranch ? t('admin.allBranches') : user?.name || '';
+  const branchName = d?.branch ? localized(d.branch, 'name', lang) : t('admin.allBranches');
 
   return (
     <div className="space-y-5">
@@ -90,19 +85,17 @@ export default function DailyReport() {
             <span className="label">{t('admin.dailyReport.date')}</span>
             <input type="date" className="input" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />
           </label>
-          {canPickBranch ? (
-            <label className="text-sm">
-              <span className="label">{t('admin.branch')}</span>
-              <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-                <option value="">{t('admin.allBranches')}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {localized(b, 'name', lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+          <label className="text-sm">
+            <span className="label">{t('admin.branch')}</span>
+            <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">{t('admin.allBranches')}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {localized(b, 'name', lang)}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="button" className="btn-ghost" disabled={loading} onClick={() => setReload((n) => n + 1)}>
             {t('admin.dailyReport.refresh')}
           </button>
@@ -216,7 +209,7 @@ export default function DailyReport() {
               <RefundList
                 list={d.paidAfterCancel}
                 title={t('admin.dailyReport.paidAfterCancel')}
-                hint={t(canDecide ? 'admin.dailyReport.paidAfterCancelHint' : 'admin.dailyReport.paidAfterCancelHintBranch')}
+                hint={t('admin.dailyReport.paidAfterCancelHint')}
                 emptyText={t('admin.dailyReport.none')}
                 row={(o) => `${o.orderNumber} · ${methodName(o.method)} · ${timeOf(o.paidAt, d.timeZone, lang)}`}
               />
@@ -224,7 +217,7 @@ export default function DailyReport() {
                 <RefundList
                   list={d.cancelledAfterPaying}
                   title={t('admin.dailyReport.cancelledAfterPaying')}
-                  hint={t(canDecide ? 'admin.dailyReport.cancelledAfterPayingHint' : 'admin.dailyReport.cancelledAfterPayingHintBranch')}
+                  hint={t('admin.dailyReport.cancelledAfterPayingHint')}
                   row={(o) => `${o.orderNumber} · ${methodName(o.method)} · ${timeOf(o.paidAt, d.timeZone, lang)}`}
                 />
               ) : null}
@@ -232,7 +225,7 @@ export default function DailyReport() {
                 <Link to={`/r/${slug}/admin/closing`} className="text-sm font-semibold text-brand">
                   {t('admin.dailyReport.openClosing')}
                 </Link>
-                {canDecide && d.closing.refundNeeded.count ? (
+                {d.closing.refundNeeded.count ? (
                   <Link to={`/r/${slug}/admin/orders`} className="text-sm font-semibold text-brand">
                     {t('admin.dailyReport.openOrders')}
                   </Link>
