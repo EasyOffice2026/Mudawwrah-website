@@ -78,8 +78,21 @@ export const update = async (id, data) => {
   return prisma.category.update({ where: { id }, data: payload });
 };
 
+/**
+ * Removing a category deletes its items with it (the database cascades), so a category that still has
+ * items is refused: hiding it (isVisible false) takes it off the menu and keeps everything. An empty
+ * category, e.g. one made by mistake, can still go.
+ */
 export const remove = async (id) => {
   await getById(id);
+  const items = await prisma.menuItem.count({ where: { categoryId: id } });
+  if (items > 0) {
+    throw new HttpError(
+      409,
+      `This category still has ${items} item(s), so it cannot be removed (its items would be deleted too). Hide it instead, or delete or move its items first.`,
+      { code: 'CATEGORY_NOT_EMPTY', items },
+    );
+  }
   await prisma.category.delete({ where: { id } });
 };
 
