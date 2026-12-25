@@ -98,8 +98,25 @@ export const create = async ({ email, password, branchId, ...rest }) => {
   });
 };
 
-export const update = async (id, { password, email, branchId, ...rest }) => {
+/**
+ * An owner never locks themselves or the restaurant out: their own account cannot be deleted, switched off or
+ * lose its owner role, and the restaurant's last active owner cannot either (a Super Admin could otherwise do it).
+ */
+const guardOwner = async (current, me, { removing = false, isActive, role } = {}) => {
+  const losesOwner = removing || isActive === false || (role !== undefined && role !== 'ADMIN');
+  if (!losesOwner) return;
+  if (current.id === me) {
+    throw new HttpError(409, removing ? 'You cannot delete your own account.' : 'You cannot switch off your own account or take away your own owner role.', { code: 'OWN_ACCOUNT' });
+  }
+  if (current.role === 'ADMIN' && current.isActive) {
+    const others = await prisma.user.count({ where: { ...scope(), role: 'ADMIN', isActive: true, id: { not: current.id } } });
+    if (others === 0) throw new HttpError(409, `This is the restaurant's last active owner account, so it must stay.`, { code: 'LAST_OWNER' });
+  }
+};
+
+export const update = async (id, { password, email, branchId, ...rest }, me) => {
   const current = await getById(id);
+  await guardOwner(current, me, { isActive: rest.isActive, role: rest.role });
   const role = rest.role || current.role;
   // `null` clears a driver's branch; left out, the branch stays as it is.
   const nextBranch = branchId !== undefined || rest.role ? await branchFields(role, branchId === undefined ? current.branchId : branchId) : {};
@@ -122,8 +139,8 @@ export const update = async (id, { password, email, branchId, ...rest }) => {
   return updated;
 };
 
-export const remove = async (id) => {
-  await getById(id);
+export const remove = async (id, me) => {
+  await guardOwner(await getById(id), me, { removing: true });
   await prisma.user.delete({ where: { id } });
   forget(id);
   forgetLocation(id);
