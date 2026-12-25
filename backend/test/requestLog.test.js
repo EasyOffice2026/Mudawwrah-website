@@ -18,11 +18,15 @@ const serve = async (lines) => {
   return { server, base: `http://127.0.0.1:${server.address().port}` };
 };
 
+// A secret that can never turn up in a log line by chance: a request id is only 0-9, a-f and dashes, so a word with
+// other letters cannot appear inside it (an id contains "abc" about once in 170).
+const SECRET = 'not-for-logs-xyz';
+
 test('every request gets an id, sent back to the browser and written with its line, without the query string', async () => {
   const lines = [];
   const { server, base } = await serve(lines);
   try {
-    const res = await fetch(`${base}/ok?token=abc`);
+    const res = await fetch(`${base}/ok?token=${SECRET}`);
     const id = res.headers.get('x-request-id');
     assert.match(id, /^[0-9a-f-]{36}$/);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -30,7 +34,8 @@ test('every request gets an id, sent back to the browser and written with its li
     assert.equal(lines[0].id, id);
     assert.equal(lines[0].path, '/ok');
     assert.equal(lines[0].status, 200);
-    assert.ok(!JSON.stringify(lines[0]).includes('abc'), 'the query string is never logged');
+    const line = JSON.stringify(lines[0]);
+    assert.ok(!line.includes(SECRET) && !line.includes('token='), 'the query string is never logged');
   } finally {
     server.close();
   }
