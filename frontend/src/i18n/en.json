@@ -435,6 +435,7 @@
     "customizable": "Customizable",
     "outOfStock": "Out of stock",
     "visible": "Visible",
+    "categoryNotEmpty": "This category still has {{items}} item(s), so it cannot be deleted: deleting it would delete them too. To take it off the menu, edit it and set Visible to No. To delete it, first delete or move its items.",
     "orderNumber": "Order",
     "customer": "Customer",
     "status": "Status",

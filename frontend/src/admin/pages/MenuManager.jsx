@@ -101,7 +101,8 @@ export default function MenuManager() {
       setActiveCategoryId(null);
       await load();
     } catch (err) {
-      setError(apiError(err));
+      const details = err?.response?.data?.details;
+      setError(details?.code === 'CATEGORY_NOT_EMPTY' ? t('admin.categoryNotEmpty', { items: details.items }) : apiError(err));
     }
   };
 
