@@ -28,6 +28,7 @@ const Zones = lazy(() => import('./admin/pages/Zones.jsx'));
 const PrintStation = lazy(() => import('./printing/PrintStation.jsx'));
 const Printing = lazy(() => import('./admin/pages/Printing.jsx'));
 const Closing = lazy(() => import('./admin/pages/Closing.jsx'));
+const DailyReport = lazy(() => import('./admin/pages/DailyReport.jsx'));
 // A driver's own page (their phone, or the Android app showing it) and a customer's live tracking page.
 const DriverPage = lazy(() => import('./driver/DriverPage.jsx'));
 const TrackOrder = lazy(() => import('./customer/TrackOrder.jsx'));
@@ -83,6 +84,15 @@ export default function App() {
             element={
               <AdminOnly>
                 <Users />
+              </AdminOnly>
+            }
+          />
+          {/* The owner's daily report: the owner only (the server refuses everyone else too). */}
+          <Route
+            path="daily-report"
+            element={
+              <AdminOnly>
+                <DailyReport />
               </AdminOnly>
             }
           />

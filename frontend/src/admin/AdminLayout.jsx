@@ -8,13 +8,8 @@ import { useAuth } from '../store/auth';
 import BuildLabel from '../components/BuildLabel.jsx';
 import { NotificationBell, OrderFeedProvider, SoundOffScreen, useOrderFeed, WaitingBanner } from './OrderFeed.jsx';
 import UpdateBanner from './UpdateBanner.jsx';
-
-// Who sees each page. ADMIN is the owner; a BRANCH account only ever gets the
-// order desk (its own branch's orders and sold-out list). App.jsx enforces the
-// same split on the routes, so hiding a link here is never the only guard.
-const OWNER = ['ADMIN'];
-const STAFF = ['ADMIN', 'STAFF'];
-const DESK = ['ADMIN', 'STAFF', 'BRANCH'];
+// The sidebar and who sees each page (navLinks.js, where the tests can read it).
+import { linksFor } from './navLinks.js';
 
 /** Unread new orders on the Orders link, so the sidebar alone shows something came in. */
 const UnseenCount = () => {
@@ -26,31 +21,6 @@ const UnseenCount = () => {
     </span>
   );
 };
-
-const links = [
-  // Relative paths: the admin is mounted under /r/:slug/admin, so absolute
-  // "/admin/..." links would leave the restaurant behind.
-  { to: '', labelKey: 'admin.dashboard', end: true, roles: STAFF },
-  // Sales figures, like the dashboard: never shown to branch accounts.
-  { to: 'reports', labelKey: 'admin.reports.title', roles: STAFF },
-  { to: 'menu', labelKey: 'admin.menu', roles: STAFF },
-  { to: 'orders', labelKey: 'admin.orders', roles: DESK },
-  // The WhatsApp bot's orders on their own page, for the owner and staff (branch screens keep the one order list).
-  { to: 'whatsapp-orders', labelKey: 'admin.whatsappOrders.title', roles: STAFF },
-  // WhatsApp conversations and complaints, for the call centre (STAFF) and the owner.
-  { to: 'inbox', labelKey: 'admin.inbox.title', roles: STAFF },
-  { to: 'sold-out', labelKey: 'admin.soldOut', roles: DESK },
-  { to: 'closing', labelKey: 'admin.closing.title', roles: DESK },
-  { to: 'media', labelKey: 'admin.media', roles: STAFF },
-  { to: 'banners', labelKey: 'admin.banners', roles: STAFF },
-  { to: 'promotions', labelKey: 'admin.promotions', roles: STAFF },
-  { to: 'feedback', labelKey: 'admin.feedback', roles: STAFF },
-  { to: 'zones', labelKey: 'admin.zones', roles: OWNER },
-  // A branch account sees its own branch's print station only, so each branch sets up its printer itself.
-  { to: 'printing', labelKey: 'admin.printing.title', roles: DESK },
-  { to: 'users', labelKey: 'admin.users', roles: OWNER },
-  { to: 'settings', labelKey: 'admin.settings', roles: STAFF },
-];
 
 export default function AdminLayout() {
   const { t, i18n } = useTranslation();
@@ -104,21 +74,19 @@ export default function AdminLayout() {
         <p className="text-xl font-extrabold leading-tight">{tenant ? localized(tenant, 'name', i18n.language) : 'Admin'}</p>
         <p className="mb-6 text-xs text-white/70">{branch ? localized(branch, 'name', i18n.language) : t('admin.dashboard')}</p>
         <nav className="space-y-1">
-          {links
-            .filter((link) => link.roles.includes(user.role))
-            .map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to ? `${base}/${link.to}` : base}
-                end={link.end}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${isActive ? 'bg-white text-brand' : 'text-white/90 hover:bg-white/10'}`
-                }
-              >
-                {t(link.labelKey)}
-                {link.to === 'orders' ? <UnseenCount /> : null}
-              </NavLink>
-            ))}
+          {linksFor(user.role).map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to ? `${base}/${link.to}` : base}
+              end={link.end}
+              className={({ isActive }) =>
+                `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${isActive ? 'bg-white text-brand' : 'text-white/90 hover:bg-white/10'}`
+              }
+            >
+              {t(link.labelKey)}
+              {link.to === 'orders' ? <UnseenCount /> : null}
+            </NavLink>
+          ))}
         </nav>
         <div className="mt-8 space-y-2 border-t border-white/20 pt-4 text-sm">
           <p className="font-semibold">{user.name}</p>

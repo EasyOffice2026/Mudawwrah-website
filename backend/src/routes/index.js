@@ -283,6 +283,10 @@ scoped.get('/dashboard/branches', requireStaff, h(dashboard.branches));
 scoped.get('/reports', requireStaff, h(reports.report));
 // The day's closing sheet: branch managers close their own branch with it, so the order desk may open it.
 scoped.get('/reports/closing', requireOrderDesk, h(reports.closing));
+// The daily report: the owner only (any branch or all). Branch accounts and other staff get 403.
+scoped.get('/reports/daily', requireAdmin, h(reports.daily));
+// Its short text: the WhatsApp bot by the key it shares with the support inbox, or the signed-in owner.
+scoped.get('/reports/daily/text', reports.botOrOwner, h(reports.dailyText));
 // The same day checked against Tap, and recording a payment Tap took whose notice never arrived (staff, not branches).
 scoped.get('/reports/closing/tap', requireOrderDesk, h(reports.reconcile));
 scoped.post('/reports/closing/tap/:reference/record', requireStaff, h(payments.recordMissed));

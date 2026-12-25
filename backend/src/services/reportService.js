@@ -24,6 +24,8 @@ const ORDER_FIELDS = {
   orderType: true,
   promoCode: true,
   utmSource: true,
+  // With utmSource, tells the WhatsApp bot's orders from the website's (orderSource.js).
+  utmMedium: true,
   referrer: true,
   area: true,
   block: true,
