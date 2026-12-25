@@ -31,6 +31,7 @@ const logOutbound = (phone, payload) =>
 const describe = (payload) => {
   if (payload.type === 'text') return payload.text?.body;
   if (payload.type === 'interactive') return payload.interactive?.body?.text;
+  if (payload.type === 'template') return `[template ${payload.template?.name}] ${(payload.template?.components?.[0]?.parameters || []).map((p) => p.text).join(' | ')}`;
   return payload.type;
 };
 
@@ -104,6 +105,25 @@ export const sendList = (to, { text, buttonLabel, sections, header, footer }) =>
           })),
         })),
       },
+    },
+  });
+
+/**
+ * An approved template message: the only kind WhatsApp delivers outside the 24 hours after the customer's last
+ * message. `params` fill the body's {{1}}, {{2}}, ... in order; `urlParam` fills the {{1}} at the end of the
+ * template's URL button, when it has one.
+ */
+export const sendTemplate = (to, name, lang, params = [], urlParam = null) =>
+  send({
+    to,
+    type: 'template',
+    template: {
+      name,
+      language: { code: lang === 'en' ? 'en' : 'ar' },
+      components: [
+        { type: 'body', parameters: params.map((text) => ({ type: 'text', text: String(text).replace(/\s+/g, ' ').trim() })) },
+        ...(urlParam ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(urlParam) }] }] : []),
+      ],
     },
   });
 

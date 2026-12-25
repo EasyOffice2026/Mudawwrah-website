@@ -58,6 +58,16 @@ const dictionary = {
       DELIVERED: (n) => `Order ${n} has been delivered. Enjoy your meal! 🍽️`,
       CANCELLED: (n) => `Order ${n} has been cancelled. Contact us if this was a mistake.`,
     },
+    // {{2}} of the "order update" template ("Your order {{1}} is {{2}}. ..."): see docs/whatsapp-templates.md.
+    templateStatus: {
+      CONFIRMED: 'confirmed',
+      PREPARING: 'being prepared',
+      READY: 'ready',
+      OUT_FOR_DELIVERY: 'out for delivery',
+      REACHED: 'at your door: our driver has arrived',
+      DELIVERED: 'delivered. Enjoy your meal',
+      CANCELLED: 'cancelled. Contact us if this was a mistake',
+    },
     askRating: (number) => `How was order ${number}? Rate us from 1 to 5.`,
     askComment: 'Thanks! Any comments you would like to share? Reply "no" to skip.',
     feedbackThanks: 'Thank you for your feedback 🙏 See you next time!',
@@ -124,6 +134,16 @@ const dictionary = {
       REACHED: (n) => `المندوب وصل عند موقعك بالطلب ${n} 📍`,
       DELIVERED: (n) => `تم توصيل الطلب ${n}. بالهناء والشفاء! 🍽️`,
       CANCELLED: (n) => `تم إلغاء الطلب ${n}. تواصل معنا إذا كان ذلك بالخطأ.`,
+    },
+    // {{2}} من قالب "تحديث الطلب" ("طلبك {{1}} {{2}}. ..."): انظر docs/whatsapp-templates.md.
+    templateStatus: {
+      CONFIRMED: 'تم تأكيده',
+      PREPARING: 'قيد التحضير',
+      READY: 'جاهز',
+      OUT_FOR_DELIVERY: 'طلع للتوصيل',
+      REACHED: 'وصل عند بابك، المندوب عندك الحين',
+      DELIVERED: 'تم توصيله، بالهناء والشفاء',
+      CANCELLED: 'تم إلغاؤه، تواصل معنا إذا كان ذلك بالخطأ',
     },
     askRating: (number) => `كيف كانت تجربتك مع الطلب ${number}؟ قيمنا من 1 إلى 5.`,
     askComment: 'شكراً! هل لديك أي ملاحظات؟ أرسل "لا" للتخطي.',
