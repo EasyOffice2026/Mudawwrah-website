@@ -154,12 +154,14 @@ export default function CheckoutModal({ open, onClose, settings, tenant, lang })
   // starts on CASH, which a shop that has switched cash off never shows.
   const [applePay] = useState(canUseApplePay);
   const [payChoice, setPayChoice] = useState(null);
+  // False for a restaurant with no payment page: KNET and card are then paid on delivery.
+  const online = settings?.onlinePayment === 'true';
   useEffect(() => {
-    const allowed = offeredPayments(settings?.paymentMethods, { applePay });
+    const allowed = offeredPayments(settings?.paymentMethods, { applePay, online });
     if (allowed.length && !allowed.includes(form.paymentMethod)) {
       setForm((current) => ({ ...current, paymentMethod: allowed[0] }));
     }
-  }, [settings?.paymentMethods, form.paymentMethod, applePay]);
+  }, [settings?.paymentMethods, form.paymentMethod, applePay, online]);
 
   useEffect(() => {
     // Shown at once from what the menu already fetched, then refreshed; if the refresh fails the
@@ -222,7 +224,7 @@ export default function CheckoutModal({ open, onClose, settings, tenant, lang })
 
   // Driven by the restaurant's own settings, so a shop that does not take cash simply never offers it. The
   // customer picks the method here, and the payment page opens straight on it (KNET, the card form, Apple Pay).
-  const choices = paymentChoices(offeredPayments(settings?.paymentMethods, { applePay }));
+  const choices = paymentChoices(offeredPayments(settings?.paymentMethods, { applePay, online }), { online });
   // American Express and Credit Card are both a CARD order, so the choice itself is remembered separately.
   const currentChoice = choices.includes(payChoice) && methodOfChoice(payChoice) === form.paymentMethod ? payChoice : form.paymentMethod;
   const choose = (choice) => {
@@ -599,7 +601,7 @@ export default function CheckoutModal({ open, onClose, settings, tenant, lang })
           </>
         ) : null}
 
-        <PaymentChoices choices={choices} current={currentChoice} onChoose={choose} />
+        <PaymentChoices choices={choices} current={currentChoice} onChoose={choose} online={online} />
 
         <PaymentSummary
           subtotal={sub}

@@ -27,6 +27,19 @@ export const config = {
     url: (process.env.WHATSAPP_BOT_URL || '').replace(/\/$/, ''),
     key: process.env.WHATSAPP_BOT_KEY || '',
   },
+  // The read-only feed for the restaurant's own management system (GET /api/feed/...): one key per restaurant,
+  // "slug:key" pairs separated by commas, e.g. "mdawra:<long random key>". A restaurant not listed has no feed,
+  // and one restaurant's key never opens another's.
+  opsFeed: {
+    keys: Object.fromEntries(
+      (process.env.OPS_FEED_KEYS || '')
+        .split(',')
+        .map((pair) => pair.trim())
+        .filter((pair) => pair.includes(':'))
+        .map((pair) => [pair.slice(0, pair.indexOf(':')).trim().toLowerCase(), pair.slice(pair.indexOf(':') + 1).trim()])
+        .filter(([slug, key]) => slug && key.length >= 24),
+    ),
+  },
   whatsapp: {
     apiVersion: process.env.WHATSAPP_API_VERSION || 'v21.0',
     token: process.env.WHATSAPP_TOKEN || '',

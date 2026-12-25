@@ -103,9 +103,32 @@ export const update = async (id, data) => {
   return prisma.pickupLocation.update({ where: { id }, data: shape(data) });
 };
 
+/**
+ * What a branch still has. Removing it would cut these loose: its orders lose their branch (and the
+ * Daily closing and reports with them), its logins are locked out, and its delivery areas and sold-out
+ * marks are deleted with it. That happened on live once, by mistake (2026-11-29).
+ */
+export const usage = async (id) => {
+  const [orders, logins, zones] = await Promise.all([
+    prisma.order.count({ where: { OR: [{ branchId: id }, { pickupLocationId: id }] } }),
+    prisma.user.count({ where: { branchId: id } }),
+    prisma.deliveryZone.count({ where: { branchId: id } }),
+  ]);
+  return { orders, logins, zones };
+};
+
 export const remove = async (id) => {
   await getById(id);
-  // Orders keep pointing at a removed branch via SetNull, so history survives.
+  // A branch that has taken orders or has logins is switched off, never removed: switching off keeps
+  // its history, areas and logins, and can be undone. Only a branch made by mistake can go.
+  const inUse = await usage(id);
+  if (inUse.orders > 0 || inUse.logins > 0) {
+    throw new HttpError(
+      409,
+      `This branch has ${inUse.orders} order(s) and ${inUse.logins} login(s), so it cannot be removed. Switch it off instead.`,
+      { code: 'BRANCH_IN_USE', ...inUse },
+    );
+  }
   await prisma.pickupLocation.delete({ where: { id } });
   return { ok: true };
 };

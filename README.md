@@ -80,6 +80,7 @@ Seeded menu items use clearly labeled placeholder images; upload real photos fro
 | `WHATSAPP_VERIFY_TOKEN` / `WHATSAPP_APP_SECRET` | Webhook verification token and HMAC signing secret |
 | `WHATSAPP_BOT_URL` / `WHATSAPP_BOT_KEY` | The separate WhatsApp bot, for the support inbox (Admin → Inbox): its address, and the key both share (see DEPLOY.md) |
 | `WHATSAPP_TEMPLATE_ORDER_UPDATE` / `WHATSAPP_TEMPLATE_ON_THE_WAY` | Approved template names for order updates (see `docs/whatsapp-templates.md`); empty = free text |
+| `OPS_FEED_KEYS` | Read-only sales feed for the restaurant's management system, `slug:key` per restaurant (see `docs/operation-system-feed.md`) |
 | `WHATSAPP_SESSION_TTL_MINUTES` | Idle time before a chat's cart/state resets (default 60) |
 | `PAYMENT_PROVIDER` | `manual`, `tap`, `myfatoorah` or `mock` |
 | `TAP_SECRET_KEY` | Tap Payments secret key (`sk_test_…` to try, `sk_live_…` to take real money); server only |
