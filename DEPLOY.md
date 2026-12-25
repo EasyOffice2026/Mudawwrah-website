@@ -171,6 +171,7 @@ The full list, with the reason for each, is in [`render.yaml`](render.yaml). The
 | `CORS_ORIGINS` | Only the restaurants' own addresses. No `*.vercel.app`: that would let any site hosted on Vercel call the API. Staff use `www.madawarah.com/admin`, never a Vercel preview link. |
 | `WHATSAPP_APP_SECRET` | Without it, WhatsApp webhooks are refused (nothing can prove they come from Meta). |
 | `WHATSAPP_BOT_URL`, `WHATSAPP_BOT_KEY` | The support inbox (Admin → Inbox). The WhatsApp bot's address (`https://mudawwarah-voice-agent.onrender.com`) and a long random key, the same as `SUPPORT_INBOX_KEY` on the bot's service. Without the key the bot's copies are refused and answers cannot be sent; the rest of the site is unaffected. |
+| `WHATSAPP_TEMPLATE_ORDER_UPDATE`, `WHATSAPP_TEMPLATE_ON_THE_WAY`, `WHATSAPP_TEMPLATE_DEFAULT_LANG` | Order updates as approved WhatsApp template messages, so website customers receive them too (free text only arrives within 24 hours of the customer's own message). The names of the two approved templates, and `ar` or `en` for customers who never wrote to the bot. Empty = free text as before. What to submit in Meta: `docs/whatsapp-templates.md`. |
 | `OPS_FEED_KEYS` | The read-only feed for the restaurant's management system (Operation System): `mdawra:<long random key>` (one `slug:key` pair per restaurant, comma-separated, each key at least 24 characters). Empty = no feed. Guide for that team: `docs/operation-system-feed.md`. |
 | `SENTRY_DSN` | Crash reports (see "Crash reports"). Optional. |
 

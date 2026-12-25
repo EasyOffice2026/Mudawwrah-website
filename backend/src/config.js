@@ -47,6 +47,15 @@ export const config = {
     verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || '',
     appSecret: process.env.WHATSAPP_APP_SECRET || '',
     sessionTtlMinutes: Number(process.env.WHATSAPP_SESSION_TTL_MINUTES || 60),
+    // Approved template messages (WhatsApp Manager → Message templates), by name. WhatsApp delivers free text only
+    // within 24 hours of the customer's last message, so a website customer gets order updates only through these.
+    // Empty = free text, as before. Wording to submit: docs/whatsapp-templates.md.
+    templates: {
+      orderUpdate: (process.env.WHATSAPP_TEMPLATE_ORDER_UPDATE || '').trim(),
+      onTheWay: (process.env.WHATSAPP_TEMPLATE_ON_THE_WAY || '').trim(),
+      // The language of a customer who never wrote to the bot (a website customer): "ar" or "en".
+      defaultLang: (process.env.WHATSAPP_TEMPLATE_DEFAULT_LANG || 'ar').trim().toLowerCase() === 'en' ? 'en' : 'ar',
+    },
   },
   payment: {
     provider: (process.env.PAYMENT_PROVIDER || 'manual').toLowerCase(),

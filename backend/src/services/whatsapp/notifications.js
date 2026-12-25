@@ -1,6 +1,7 @@
+import { config } from '../../config.js';
 import { prisma } from '../../prisma.js';
 import { money, t } from './copy.js';
-import { sendButtons, sendText } from './waClient.js';
+import { sendButtons, sendTemplate, sendText } from './waClient.js';
 
 // phone alone is no longer unique — a number can hold an independent session
 // with each restaurant it has texted — so this has to be findFirst (which the
@@ -21,11 +22,37 @@ const langFor = async (phone) => (await sessionFor(phone))?.lang || 'en';
  */
 export const notifyStatusChange = async (order) => {
   if (!order.customerPhone) return;
-  const lang = await langFor(order.customerPhone);
+  const session = await sessionFor(order.customerPhone);
+  const lang = session?.lang || 'en';
   const copy = t(lang);
   const message = copy.statusUpdate[order.status];
-  if (message) await sendText(order.customerPhone, message(order.orderNumber)).catch(logFailure);
+  if (!message) return;
+  // With approved templates, every customer is reached, the website's included (free text only arrives within 24
+  // hours of the customer's own last message). Without them, free text as before.
+  const sent = await sendStatusTemplate(order, session?.lang).catch((error) => {
+    logFailure(error);
+    return false;
+  });
+  if (!sent) await sendText(order.customerPhone, message(order.orderNumber)).catch(logFailure);
   if (order.status === 'DELIVERED') await requestFeedback(order, lang);
+};
+
+/**
+ * The status as a template message, if the restaurant has the template: "on the way" (with the button to follow
+ * the driver on the map) when it leaves, "order update" otherwise. False when there is no template for it.
+ */
+export const sendStatusTemplate = async (order, sessionLang) => {
+  const { orderUpdate, onTheWay, defaultLang } = config.whatsapp.templates;
+  const lang = sessionLang === 'en' || sessionLang === 'ar' ? sessionLang : defaultLang;
+  if (order.status === 'OUT_FOR_DELIVERY' && onTheWay) {
+    // The button's address ends in {{1}}: madawarah.com/track/<order id>, the same page as the website's "Track" link.
+    await sendTemplate(order.customerPhone, onTheWay, lang, [order.orderNumber], order.id);
+    return true;
+  }
+  const status = t(lang).templateStatus[order.status];
+  if (!orderUpdate || !status) return false;
+  await sendTemplate(order.customerPhone, orderUpdate, lang, [order.orderNumber, status]);
+  return true;
 };
 
 /**
