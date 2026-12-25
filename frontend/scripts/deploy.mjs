@@ -14,8 +14,9 @@
  * - A deploy that "finished" is not the same as a site that serves it. The last
  *   step reads /version.json back from the live address and compares.
  *
- * Needs the Vercel login this machine already has (on this PC it lives under
- * XDG_DATA_HOME=/c/Users/Administrator/AppData/Roaming/xdg.data).
+ * Needs the Vercel login this machine already has. On this PC it is in Vercel's
+ * default place (AppData\Roaming\com.vercel.cli\Data); since 2026-12-25 do not set
+ * XDG_DATA_HOME, or the CLI looks elsewhere and says "No existing credentials found".
  */
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
