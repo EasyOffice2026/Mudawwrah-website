@@ -19,6 +19,7 @@ import * as presence from '../controllers/presenceController.js';
 import * as icons from '../controllers/iconController.js';
 import * as printing from '../controllers/printController.js';
 import * as pickupLocations from '../controllers/pickupLocationController.js';
+import * as feed from '../controllers/feedController.js';
 import * as promotions from '../controllers/promotionController.js';
 import * as reports from '../controllers/reportController.js';
 import * as settings from '../controllers/settingController.js';
@@ -41,7 +42,7 @@ import {
 } from '../middleware/auth.js';
 import { asyncHandler as h } from '../middleware/error.js';
 import { publicCache } from '../middleware/publicCache.js';
-import { cancelUnpaidLimit, cspLimit, locationLimit, loginLimit, orderLimit, promoLimit, refreshLimit } from '../middleware/rateLimit.js';
+import { cancelUnpaidLimit, cspLimit, feedLimit, locationLimit, loginLimit, orderLimit, promoLimit, refreshLimit } from '../middleware/rateLimit.js';
 import { requirePrintKey } from '../middleware/printKey.js';
 import { reattachTenant, requireTenant } from '../middleware/tenant.js';
 import { upload } from '../middleware/upload.js';
@@ -295,6 +296,11 @@ scoped.post('/reports/closing/tap/:reference/record', requireStaff, h(payments.r
 // header and the platform picker actually display. requireAdmin, not just
 // staff: this is the restaurant's identity, not day-to-day order handling.
 scoped.put('/tenant', requireAdmin, h(tenants.updateOwn));
+
+// The restaurant's own management system (read-only, no customer details), by its own key: see docs/operation-system-feed.md.
+scoped.get('/feed/branches', feedLimit, feed.feedKey, h(feed.branches));
+scoped.get('/feed/day', feedLimit, feed.feedKey, h(feed.day));
+scoped.get('/feed/orders', feedLimit, feed.feedKey, h(feed.orders));
 
 router.use(scoped);
 
