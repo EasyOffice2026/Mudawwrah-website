@@ -9,7 +9,7 @@ import { currentTenantId } from '../tenantContext.js';
  * the same shape rotate-credentials.js issues, so a generated password never
  * looks meaningfully weaker depending on which script produced it.
  */
-const generatePassword = () => {
+export const generatePassword = () => {
   const alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const body = Array.from({ length: 10 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
   return `Md-${body}-${crypto.randomInt(10, 100)}`;
