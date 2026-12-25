@@ -88,11 +88,12 @@ export default function Menu() {
   const sentinelRef = useRef(null);
   const { addLine, count, subtotal, ensureTenant, promo, setPromo, clear } = useCart();
 
-  // Coming back from the payment page: the address says how it went (?payment=paid|failed|pending).
+  // Coming back from the payment page: the address says how it went
+  // (?payment=paid|failed|pending, or cancelled|cancelledPaid when the order had been cancelled).
   const [searchParams] = useSearchParams();
   const [paymentResult, setPaymentResult] = useState(() => {
     const state = searchParams.get('payment');
-    return ['paid', 'failed', 'pending'].includes(state)
+    return ['paid', 'failed', 'pending', 'cancelled', 'cancelledPaid'].includes(state)
       ? { state, orderNumber: searchParams.get('order') || '', orderId: searchParams.get('id') || '' }
       : null;
   });

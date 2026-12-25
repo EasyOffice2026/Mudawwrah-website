@@ -86,7 +86,9 @@ export function OrderFeedProvider({ slug, user, children }) {
       const { data } = await api.get('/orders/feed', { params: { since: lastSeenRef.current } });
       if (known.current) {
         const seenAt = new Date(lastSeenRef.current);
-        const fresh = data.orders.filter((o) => !known.current.has(o.id) && new Date(o.createdAt) > seenAt);
+        // A cancelled order is never "new": one cancelled on WhatsApp before it was paid (hidden until then), or
+        // paid after it was cancelled (shown as urgent in Orders and Inbox instead).
+        const fresh = data.orders.filter((o) => o.status !== 'CANCELLED' && !known.current.has(o.id) && new Date(o.createdAt) > seenAt);
         if (fresh.length) announce(fresh);
       }
       known.current = new Set([...(known.current || []), ...data.orders.map((o) => o.id)]);

@@ -298,6 +298,7 @@
         "TEST": "Test order",
         "OTHER": "Other",
         "POS_DECLINED": "Declined in Foodics",
+        "WHATSAPP_CUSTOMER": "Customer cancelled on WhatsApp",
         "UNSPECIFIED": "No reason recorded"
       },
       "menu": {
@@ -666,6 +667,22 @@
       }
     },
     "refundNeeded": "Refund needed",
+    "refunds": {
+      "title_one": "Urgent: {{count}} payment came in for a cancelled order",
+      "title_other": "Urgent: {{count}} payments came in for cancelled orders",
+      "intro": "The customer paid after the order was cancelled. It was not sent to the kitchen, the printer or Foodics, and nothing is refunded automatically. Refund it in the Tap dashboard and mark it refunded, or make the order after all.",
+      "paidAt": "Paid {{time}}",
+      "markRefunded": "Refunded in Tap",
+      "keep": "Make it after all",
+      "confirmRefunded": "Mark {{number}} as refunded? Only do this after you gave back {{amount}} in the Tap dashboard.",
+      "confirmKeep": "Make {{number}} after all? It goes to the kitchen, the printer and Foodics now.",
+      "notePrompt": "Note (optional), e.g. the Tap refund reference:",
+      "refunded": "Refunded",
+      "refundedBy": "Refunded by {{name}}, {{time}}",
+      "latePayment": "Paid after it was cancelled. It never went to the kitchen. Decide: refund it, or make it after all.",
+      "paidThenCancelled": "Paid, then cancelled. The money has to be given back in the Tap dashboard.",
+      "cancelReason": "Cancelled because"
+    },
     "closing": {
       "title": "Daily closing",
       "intro": "Every payment taken online on the day, to tick off one by one against the Tap dashboard.",
@@ -859,6 +876,10 @@
     "failedBody": "You were not charged. Your basket is still here, so you can try again.",
     "pendingTitle": "Confirming your payment",
     "pendingBody": "We are waiting for the bank to confirm order {{orderNumber}}. This usually takes a moment, and we will message you.",
+    "cancelledTitle": "This order was cancelled",
+    "cancelledBody": "Order {{orderNumber}} was cancelled before it was paid. Nothing was charged.",
+    "cancelledPaidTitle": "This order was already cancelled",
+    "cancelledPaidBody": "Order {{orderNumber}} had been cancelled, but your payment still reached us. It will not be prepared. Our team will contact you about the refund.",
     "retry": "Try again",
     "close": "Back to the menu",
     "redirecting": "Taking you to the secure payment page…"

@@ -18,8 +18,9 @@ export const buildClosingWorkbook = (closing, { t, branchName, restaurantName, m
     methodName(p.method),
     p.reference || '',
     money(p.amount),
-    p.refundNeeded ? t('admin.refundNeeded') : '',
+    p.refundNeeded ? t('admin.refundNeeded') : p.refunded ? t('admin.refunds.refunded') : '',
   ]);
+  const refunded = closing.totals.refunded || { count: 0, total: 0 };
   const totals = [
     [bold(restaurantName), ''],
     [t('admin.closing.date'), closing.date],
@@ -29,11 +30,10 @@ export const buildClosingWorkbook = (closing, { t, branchName, restaurantName, m
     [t('admin.closing.payments'), closing.totals.count],
     ...Object.entries(closing.totals.byMethod).map(([method, row]) => [`${methodName(method)} (${row.count})`, money(row.total)]),
     ...(closing.totals.refundNeeded.count
-      ? [
-          [`${t('admin.refundNeeded')} (${closing.totals.refundNeeded.count})`, money(-closing.totals.refundNeeded.total)],
-          [bold(t('admin.closing.net')), money(closing.totals.net)],
-        ]
+      ? [[`${t('admin.refundNeeded')} (${closing.totals.refundNeeded.count})`, money(-closing.totals.refundNeeded.total)]]
       : []),
+    ...(refunded.count ? [[`${t('admin.refunds.refunded')} (${refunded.count})`, money(-refunded.total)]] : []),
+    ...(closing.totals.refundNeeded.count || refunded.count ? [[bold(t('admin.closing.net')), money(closing.totals.net)]] : []),
     ...(closing.totals.byBranch.length > 1
       ? [['', ''], ...closing.totals.byBranch.map((b) => [`${nameOf(b.branch)} (${b.count})`, money(b.total)])]
       : []),

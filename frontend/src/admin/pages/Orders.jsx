@@ -6,6 +6,7 @@ import { dateTime, kwd, localized } from '../../lib/format';
 import { useAuth } from '../../store/auth';
 import DriverPicker from '../components/DriverPicker.jsx';
 import OrderReceipt from '../components/OrderReceipt.jsx';
+import RefundAlerts, { RefundBadge, RefundButtons } from '../components/RefundAlerts.jsx';
 import { thermalLogo } from '../../lib/receiptLogo';
 import { useOrderFeed } from '../OrderFeed.jsx';
 
@@ -205,6 +206,8 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
         </div>
       </div>
 
+      <RefundAlerts refreshKey={feed?.version} onDecided={() => load()} />
+
       <div
         className={`card grid gap-3 ${
           canPickBranch && branches.length
@@ -310,9 +313,7 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                   </span>
                   <span className="block text-xs text-gray-500">
                     {order.paymentMethod} · {order.paymentStatus}
-                    {order.status === 'CANCELLED' && order.paymentStatus === 'PAID' ? (
-                      <span className="ms-1 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">{t('admin.refundNeeded')}</span>
-                    ) : null}
+                    <RefundBadge order={order} />
                   </span>
                 </td>
                 <td className="py-2">
@@ -365,10 +366,33 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
               </p>
               <p>
                 <span className="text-gray-500">{t('checkout.paymentMethod')}:</span> {detail.paymentMethod} · {detail.paymentStatus}
-                {detail.status === 'CANCELLED' && detail.paymentStatus === 'PAID' ? (
-                  <span className="ms-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">{t('admin.refundNeeded')}</span>
-                ) : null}
+                <RefundBadge order={detail} size="sm" />
               </p>
+              {detail.status === 'CANCELLED' && detail.paymentStatus === 'PAID' ? (
+                <div className="space-y-1 rounded-lg bg-red-50 p-2 sm:col-span-2">
+                  <p className="text-xs text-red-800">
+                    {detail.refundStatus === 'REFUNDED'
+                      ? t('admin.refunds.refundedBy', { name: detail.refundDecidedBy || '—', time: dateTime(detail.refundDecidedAt, lang) })
+                      : detail.refundStatus === 'NEEDED'
+                        ? t('admin.refunds.latePayment')
+                        : t('admin.refunds.paidThenCancelled')}
+                    {detail.refundNote ? ` · ${detail.refundNote}` : ''}
+                  </p>
+                  <RefundButtons
+                    order={detail}
+                    onDone={(data) => {
+                      setDetail(data);
+                      load();
+                    }}
+                  />
+                </div>
+              ) : null}
+              {detail.cancelReason ? (
+                <p>
+                  <span className="text-gray-500">{t('admin.refunds.cancelReason')}:</span> {t(`admin.reports.reasons.${detail.cancelReason}`, detail.cancelReason)}
+                  {detail.cancelNote ? ` · ${detail.cancelNote}` : ''}
+                </p>
+              ) : null}
               {/* The payment as Tap knows it: what the manager looks up in Tap's dashboard. */}
               {detail.paymentRef ? (
                 <p>

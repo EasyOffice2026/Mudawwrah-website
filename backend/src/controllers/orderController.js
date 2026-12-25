@@ -7,6 +7,9 @@ import * as presence from '../services/presenceService.js';
 import * as service from '../services/orderService.js';
 import { withShownChannel } from '../services/orderSource.js';
 import { startPayment } from '../services/payment/index.js';
+import * as refunds from '../services/refundService.js';
+import { botKeyMatches } from '../services/supportService.js';
+import * as unpaid from '../services/unpaidCancelService.js';
 import { orderSchema, orderStatusSchema } from '../validators.js';
 
 /** For an uptime monitor: 200 while every order is being accepted in time, 503 once one has waited too long. */
@@ -42,6 +45,10 @@ const replay = (res, order, { hash }) => {
   if (order.requestHash && order.requestHash !== hash) {
     throw new HttpError(422, 'This Idempotency-Key was already used for a different order.', { code: 'IDEMPOTENCY_KEY_REUSED', orderId: order.id, orderNumber: order.orderNumber });
   }
+  // Cancelled by the customer on WhatsApp before paying: said as it is, not as "the payment page could not open".
+  if (order.status === 'CANCELLED' && order.cancelReason === unpaid.CANCEL_REASON) {
+    throw new HttpError(409, 'This order was cancelled on WhatsApp before it was paid.', { code: 'ORDER_CANCELLED', orderId: order.id, orderNumber: order.orderNumber });
+  }
   if (order.status === 'CANCELLED' && order.paymentStatus === 'FAILED' && !order.paymentUrl) throw new HttpError(502, PAYMENT_PAGE_DOWN);
   if (order.paymentStatus === 'PENDING' && !order.paymentUrl) {
     throw new HttpError(409, 'This order is still being placed. Please ask again in a moment.', { code: 'IDEMPOTENCY_IN_PROGRESS', orderId: order.id, orderNumber: order.orderNumber });
@@ -73,7 +80,7 @@ export const create = async (req, res) => {
   if (order.paymentStatus !== 'PENDING') return res.status(201).json(order);
   try {
     const link = await startPayment(order, req.body?.lang === 'ar' ? 'ar' : 'en');
-    return res.status(201).json({ ...order, paymentStatus: 'PENDING', paymentUrl: link.url });
+    return res.status(201).json({ ...order, paymentStatus: 'PENDING', paymentUrl: link.url, paymentExpiresAt: link.expiresAt });
   } catch (error) {
     console.error('[payment] could not open the payment page', error);
     await service.cancelUnpaid(order.id);
@@ -157,6 +164,28 @@ export const track = async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ ...order, ...tracking });
 };
+
+/**
+ * `POST /orders/:id/cancel-unpaid`: the WhatsApp bot cancels an order the customer has not paid, on their request.
+ * Only the bot (the key both share, X-Support-Key) for its restaurant (X-Tenant), and only with the phone the order
+ * was placed with. 200 cancelled / already_paid, 409 not_cancellable; see services/unpaidCancelService.js.
+ */
+export const cancelUnpaid = async (req, res) => {
+  if (!botKeyMatches(req.get('x-support-key'))) throw new HttpError(401, 'Unknown sender');
+  const answer = await unpaid.cancelUnpaid({ orderId: req.params.id, phone: req.body?.phone });
+  res.set('Cache-Control', 'no-store');
+  res.status(answer.result === 'not_cancellable' ? 409 : 200).json(answer);
+};
+
+/** Payments that arrived after their order was cancelled, still waiting for staff to decide (Orders and Inbox). */
+export const refundsNeeded = async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await refunds.listNeeded(req.user));
+};
+
+/** Staff decide about such a payment: REFUNDED (given back in Tap) or KEEP (make the order after all). */
+export const decideRefund = async (req, res) =>
+  res.json(withShownChannel(await refunds.decide(req.params.id, { decision: req.body?.decision, note: req.body?.note }, req.user)));
 
 /** The signed-in customer's own order history. */
 export const mine = async (req, res) =>

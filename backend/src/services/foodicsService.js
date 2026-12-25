@@ -247,7 +247,8 @@ export const awaitingOnlinePayment = (order) =>
  * reaches the kitchen. Everything paid on delivery — cash, or KNET on the
  * card machine — goes straight away.
  */
-export const shouldPushNow = (order) => order.paymentStatus === 'PAID' || !awaitingOnlinePayment(order);
+// A cancelled order never goes, even paid: a payment that arrives after the cancel is for staff to decide on.
+export const shouldPushNow = (order) => order.status !== 'CANCELLED' && (order.paymentStatus === 'PAID' || !awaitingOnlinePayment(order));
 
 /**
  * Creates the order in Foodics and records the result on our order. Never
@@ -280,7 +281,7 @@ const pushOrderOnce = async (orderId) => {
   if (!order) return null;
   const tenant = await prisma.tenant.findUnique({ where: { id: order.tenantId } });
   if (!isConfigured(tenant)) return null;
-  if (order.foodicsOrderId) return order;
+  if (order.foodicsOrderId || order.status === 'CANCELLED') return order;
   return runWithTenant(tenant, async () => {
     try {
       const branchId = foodicsBranchFor(order, tenant);

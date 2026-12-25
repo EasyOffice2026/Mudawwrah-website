@@ -7,12 +7,16 @@ const LOOKS = {
   paid: { icon: '✓', ring: 'bg-discount/10 text-discount' },
   failed: { icon: '✕', ring: 'bg-red-50 text-red-600' },
   pending: { icon: '…', ring: 'bg-hairline text-ink-soft' },
+  cancelled: { icon: '✕', ring: 'bg-hairline text-ink-soft' },
+  cancelledPaid: { icon: '!', ring: 'bg-amber-50 text-amber-700' },
 };
 
 /**
  * What the customer sees when the payment page sends them back: paid, refused, or still being
  * confirmed by the bank. A refused payment keeps the basket, so one tap tries again. A paid order
  * links to its own tracking page, where the live map shows once the driver has left.
+ * An order that had been cancelled (on WhatsApp, or by the restaurant) says so: nothing was charged, or, when the
+ * payment still went through, the restaurant will be in touch about the refund. Neither offers tracking.
  */
 export default function PaymentResult({ state, orderNumber, orderId, onClose, onRetry }) {
   const { t } = useTranslation();

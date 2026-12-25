@@ -20,6 +20,18 @@ test('an address gets its allowance, then is refused until the window ends', () 
   assert.equal(call(limit, '1.1.1.1').error, undefined, 'a new window starts afresh');
 });
 
+test('a count can be kept per thing asked about (one order), so one busy caller is not blocked for everything', () => {
+  const limit = createRateLimit({ name: 't', windowMs: 60_000, max: 1, now: () => 0, keyOf: (req) => req.params.id });
+  const ask = (id) => {
+    let error;
+    limit({ headers: {}, params: { id } }, { set: () => {} }, (e) => (error = e));
+    return error;
+  };
+  assert.equal(ask('order-a'), undefined);
+  assert.equal(ask('order-b'), undefined);
+  assert.equal(ask('order-a').status, 429);
+});
+
 test('each address is counted on its own', () => {
   const limit = createRateLimit({ name: 't', windowMs: 60_000, max: 1, now: () => 0 });
   assert.equal(call(limit, '1.1.1.1').error, undefined);

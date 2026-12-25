@@ -8,7 +8,7 @@ import { HttpError } from './error.js';
  * Counted in memory, which is exact for the one server this runs on; a restart starts the counts again, which is
  * harmless. Limits are generous on purpose: Kuwaiti mobile networks put many customers behind one address.
  */
-export const createRateLimit = ({ windowMs, max, name, now = Date.now }) => {
+export const createRateLimit = ({ windowMs, max, name, now = Date.now, keyOf = (req) => clientIp(req) || 'unknown' }) => {
   const hits = new Map();
   let sweptAt = now();
 
@@ -19,7 +19,7 @@ export const createRateLimit = ({ windowMs, max, name, now = Date.now }) => {
       for (const [key, entry] of hits) if (at - entry.start >= windowMs) hits.delete(key);
       sweptAt = at;
     }
-    const key = clientIp(req) || 'unknown';
+    const key = keyOf(req);
     const entry = hits.get(key);
     if (!entry || at - entry.start >= windowMs) {
       hits.set(key, { start: at, count: 1 });
@@ -46,3 +46,10 @@ export const cspLimit = createRateLimit({ name: 'csp', windowMs: 60_000, max: 30
 export const locationLimit = createRateLimit({ name: 'location', windowMs: 60_000, max: 600 });
 // Trying promo codes.
 export const promoLimit = createRateLimit({ name: 'promo', windowMs: 10 * 60_000, max: 30 });
+// The WhatsApp bot cancelling unpaid orders. All its calls come from the bot's one address, so that address gets a
+// wide count, and each order a narrow one: a customer pressing "cancel" again and again, or a loop in the bot, is
+// stopped without blocking every other customer's cancel. Each call asks Tap, so this also spares Tap.
+export const cancelUnpaidLimit = [
+  createRateLimit({ name: 'cancel-unpaid', windowMs: 10 * 60_000, max: 300 }),
+  createRateLimit({ name: 'cancel-unpaid-order', windowMs: 10 * 60_000, max: 10, keyOf: (req) => `${clientIp(req) || 'unknown'}:${req.params?.id}` }),
+];

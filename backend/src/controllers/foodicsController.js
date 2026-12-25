@@ -15,7 +15,8 @@ export const branches = async (req, res) => res.json(await foodics.listBranches(
 /** Staff retry for an order whose push failed (or that pre-dates the mapping). */
 export const pushOrder = async (req, res) => {
   // Scoped to the viewer, so a branch account can only retry its own branch's orders.
-  await orderService.getById(req.params.id, req.user);
+  const current = await orderService.getById(req.params.id, req.user);
+  if (current.status === 'CANCELLED') throw new HttpError(409, 'A cancelled order is not sent to Foodics');
   const tenant = await prisma.tenant.findUnique({ where: { id: currentTenantId() } });
   if (!foodics.isConfigured(tenant)) throw new HttpError(409, 'Foodics is not configured for this restaurant');
   const order = await foodics.pushOrder(req.params.id);

@@ -93,6 +93,12 @@ test('a website KNET order is paid on delivery, so it goes to the kitchen straig
   assert.equal(shouldPushNow({ channel: 'WHATSAPP', paymentMethod: 'CASH', paymentStatus: 'UNPAID' }), true);
 });
 
+test('a cancelled order never goes to Foodics, even when a payment arrived for it after the cancel', () => {
+  assert.equal(shouldPushNow({ channel: 'WEB', paymentMethod: 'KNET', paymentStatus: 'PAID', status: 'CANCELLED' }), false);
+  assert.equal(shouldPushNow({ channel: 'WEB', paymentMethod: 'CASH', paymentStatus: 'UNPAID', status: 'CANCELLED' }), false);
+  assert.equal(shouldPushNow({ channel: 'WEB', paymentMethod: 'KNET', paymentStatus: 'PAID', status: 'CONFIRMED' }), true);
+});
+
 test('mapStatus handles numeric and named Foodics statuses', () => {
   assert.equal(mapStatus(2), 'PREPARING');
   assert.equal(mapStatus('4'), 'DELIVERED');

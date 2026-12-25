@@ -179,14 +179,24 @@ export default function Closing() {
                   <span className="font-semibold">{kwd(row.total)}</span>
                 </p>
               ))}
-              {totals.refundNeeded.count ? (
+              {totals.refundNeeded.count || totals.refunded?.count ? (
                 <>
-                  <p className="flex justify-between gap-3 text-red-700 tabular-nums">
-                    <span>
-                      {t('admin.refundNeeded')} ({totals.refundNeeded.count})
-                    </span>
-                    <span className="font-semibold">− {kwd(totals.refundNeeded.total)}</span>
-                  </p>
+                  {totals.refundNeeded.count ? (
+                    <p className="flex justify-between gap-3 text-red-700 tabular-nums">
+                      <span>
+                        {t('admin.refundNeeded')} ({totals.refundNeeded.count})
+                      </span>
+                      <span className="font-semibold">− {kwd(totals.refundNeeded.total)}</span>
+                    </p>
+                  ) : null}
+                  {totals.refunded?.count ? (
+                    <p className="flex justify-between gap-3 text-green-800 tabular-nums">
+                      <span>
+                        {t('admin.refunds.refunded')} ({totals.refunded.count})
+                      </span>
+                      <span className="font-semibold">− {kwd(totals.refunded.total)}</span>
+                    </p>
+                  ) : null}
                   <p className="flex justify-between gap-3 border-t pt-1 font-bold tabular-nums">
                     <span>{t('admin.closing.net')}</span>
                     <span>{kwd(totals.net)}</span>
@@ -254,6 +264,8 @@ export default function Closing() {
                         {p.orderNumber}
                         {p.refundNeeded ? (
                           <span className="ms-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-700">{t('admin.refundNeeded')}</span>
+                        ) : p.refunded ? (
+                          <span className="ms-2 rounded bg-green-100 px-1.5 py-0.5 text-xs font-bold text-green-800">{t('admin.refunds.refunded')}</span>
                         ) : null}
                       </td>
                       {showBranch ? <td className="px-3 py-2">{nameOf(p.branch)}</td> : null}

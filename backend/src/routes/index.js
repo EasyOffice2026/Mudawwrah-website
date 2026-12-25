@@ -41,7 +41,7 @@ import {
 } from '../middleware/auth.js';
 import { asyncHandler as h } from '../middleware/error.js';
 import { publicCache } from '../middleware/publicCache.js';
-import { cspLimit, locationLimit, loginLimit, orderLimit, promoLimit, refreshLimit } from '../middleware/rateLimit.js';
+import { cancelUnpaidLimit, cspLimit, locationLimit, loginLimit, orderLimit, promoLimit, refreshLimit } from '../middleware/rateLimit.js';
 import { requirePrintKey } from '../middleware/printKey.js';
 import { reattachTenant, requireTenant } from '../middleware/tenant.js';
 import { upload } from '../middleware/upload.js';
@@ -158,6 +158,12 @@ scoped.get('/branches/presence', requireStaff, h(presence.branches));
 scoped.get('/print/jobs', requirePrintKey, h(printing.jobs));
 scoped.post('/print/jobs/:id/printed', requirePrintKey, h(printing.printed));
 scoped.get('/print/stations', requireOrderDesk, h(printing.stations));
+// Payments that came in after their order was cancelled: shown as urgent in Orders and Inbox until staff decide
+// (refunded in Tap, or make it after all). Branch accounts see their own; the decision is the owner's and staff's.
+scoped.get('/orders/refunds', requireOrderDesk, h(orders.refundsNeeded));
+scoped.post('/orders/:id/refund', requireStaff, h(orders.decideRefund));
+// The WhatsApp bot only (its key and the restaurant): cancel an order the customer has not paid. Tap is asked first.
+scoped.post('/orders/:id/cancel-unpaid', cancelUnpaidLimit, h(orders.cancelUnpaid));
 scoped.post('/orders/:id/reprint', requireOrderDesk, h(printing.reprint));
 scoped.get('/orders/:id', requireOrderDesk, h(orders.getById));
 scoped.patch('/orders/:id/status', requireOrderDesk, h(orders.updateStatus));
