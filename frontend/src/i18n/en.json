@@ -155,6 +155,9 @@
     "selectPayment": "Select payment method",
     "amex": "American Express",
     "amexHint": "AMEX Card",
+    "knetOnDelivery": "KNET on delivery",
+    "cardOnDelivery": "Card on delivery",
+    "onDeliveryHint": "Pay when you receive your order",
     "trackOnMap": "Track your order"
   },
   "admin": {

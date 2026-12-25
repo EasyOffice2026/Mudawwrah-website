@@ -28,3 +28,10 @@ test('unknown or repeated methods are ignored, and a missing setting falls back 
   assert.deepEqual(offeredPayments(undefined), ['KNET', 'CARD']);
   assert.deepEqual(offeredPayments(''), ['KNET', 'CARD']);
 });
+
+test('a restaurant with no payment page offers a card once, and never Apple Pay', () => {
+  const methods = offeredPayments('KNET,CARD,APPLE_PAY,CASH', { applePay: true, online: false });
+  assert.deepEqual(methods, ['KNET', 'CARD', 'CASH']);
+  assert.deepEqual(paymentChoices(methods, { online: false }), ['KNET', 'CARD', 'CASH']);
+  assert.deepEqual(paymentChoices(['CASH', 'CARD'], { online: false }), ['CASH', 'CARD']);
+});
