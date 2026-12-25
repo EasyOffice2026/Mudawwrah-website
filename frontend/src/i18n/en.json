@@ -589,9 +589,10 @@
       "saveChanges": "Save changes",
       "discard": "Discard",
       "remove": "Remove branch",
-      "confirmRemove": "Remove {{name}}? Past orders keep their record of it.",
+      "confirmRemove": "Remove {{name}}? Its delivery areas are removed with it. A branch that has orders or logins can only be switched off.",
       "thisBranch": "this branch",
-      "ownerOnly": "Only the owner can change branches, opening hours and allowed IPs."
+      "ownerOnly": "Only the owner can change branches, opening hours and allowed IPs.",
+      "inUse": "This branch cannot be removed because it has orders or logins (orders: {{orders}}, logins: {{logins}}). To stop it taking orders, untick \"Offered at checkout\" and save."
     },
     "printing": {
       "title": "Printing",

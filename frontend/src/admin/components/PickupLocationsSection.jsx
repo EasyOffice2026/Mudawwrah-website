@@ -161,7 +161,10 @@ const BranchCard = ({ branch, canEdit, onSaved, onDeleted }) => {
       await api.delete(`/pickup-locations/${branch.id}`);
       onDeleted(branch.id);
     } catch (err) {
-      setState((s) => ({ ...s, error: apiError(err) }));
+      // A branch with orders or logins is never removed: the server says so, and the owner switches it off instead.
+      const inUse = err?.response?.data?.details;
+      const message = inUse?.code === 'BRANCH_IN_USE' ? t('admin.branches.inUse', { orders: inUse.orders, logins: inUse.logins }) : apiError(err);
+      setState((s) => ({ ...s, error: message }));
     }
   };
 
