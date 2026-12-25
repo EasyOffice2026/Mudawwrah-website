@@ -64,7 +64,9 @@ export default function Settings() {
     setSaving(true);
     setSaved(false);
     try {
-      const { data } = await api.put('/settings', settings);
+      // The open/closed switch saves itself at once; leaving it out here keeps a tab opened earlier from undoing it.
+      const payload = Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'isOpen'));
+      const { data } = await api.put('/settings', payload);
       setSettings(data);
       setSaved(true);
     } catch (err) {
