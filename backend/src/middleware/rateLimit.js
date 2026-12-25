@@ -46,6 +46,8 @@ export const cspLimit = createRateLimit({ name: 'csp', windowMs: 60_000, max: 30
 export const locationLimit = createRateLimit({ name: 'location', windowMs: 60_000, max: 600 });
 // Trying promo codes.
 export const promoLimit = createRateLimit({ name: 'promo', windowMs: 10 * 60_000, max: 30 });
+// The management system's feed: a sync every minute or so needs a few calls; a loop or a guessed key is stopped.
+export const feedLimit = createRateLimit({ name: 'feed', windowMs: 60_000, max: 60 });
 // The WhatsApp bot cancelling unpaid orders. All its calls come from the bot's one address, so that address gets a
 // wide count, and each order a narrow one: a customer pressing "cancel" again and again, or a loop in the bot, is
 // stopped without blocking every other customer's cancel. Each call asks Tap, so this also spares Tap.
