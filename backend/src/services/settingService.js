@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS = {
   serviceChargePercent: '0',
   taxPercent: '0',
   isOpen: 'true',
+  // Banners (Admin -> Banners) appear on the customer menu only once the owner switches them on there.
+  showBanners: 'false',
   // IANA zone the restaurant's trading day is measured in. Dashboard day
   // boundaries and chart buckets both derive from this, so a shop open past
   // midnight reports late-night orders on the day it actually traded them.

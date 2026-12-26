@@ -14,6 +14,8 @@ export default function Banners() {
   const [form, setForm] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Whether the menu shows these banners at all (setting showBanners); saved the moment it is ticked.
+  const [showOnSite, setShowOnSite] = useState(null);
 
   const load = () =>
     api
@@ -23,7 +25,22 @@ export default function Banners() {
 
   useEffect(() => {
     load();
+    api
+      .get('/settings')
+      .then(({ data }) => setShowOnSite(data.showBanners === 'true'))
+      .catch((err) => setError(apiError(err)));
   }, []);
+
+  const toggleOnSite = async (next) => {
+    setShowOnSite(next);
+    try {
+      const { data } = await api.put('/settings', { showBanners: String(next) });
+      setShowOnSite(data.showBanners === 'true');
+    } catch (err) {
+      setShowOnSite(!next);
+      setError(apiError(err));
+    }
+  };
 
   const save = async (event) => {
     event.preventDefault();
@@ -66,6 +83,20 @@ export default function Banners() {
         </button>
       </div>
       {error ? <p className="text-sm font-semibold text-brand">{error}</p> : null}
+
+      <label className="card flex items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={Boolean(showOnSite)}
+          disabled={showOnSite === null}
+          onChange={(e) => toggleOnSite(e.target.checked)}
+        />
+        <span>
+          <span className="block text-sm font-bold">{t('admin.showBannersOnSite')}</span>
+          <span className="block text-xs text-gray-500">{t('admin.showBannersHint')}</span>
+        </span>
+      </label>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {banners.map((banner) => (

@@ -176,6 +176,8 @@
     "orders": "Orders",
     "media": "Media",
     "banners": "Banners",
+    "showBannersOnSite": "Show banners on the website",
+    "showBannersHint": "When ticked, active banners with a picture appear at the top of the menu. It saves at once. Untick it to hide them all again.",
     "users": "Users",
     "settings": "Settings",
     "kpi": {

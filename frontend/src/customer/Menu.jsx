@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, apiError } from '../lib/api';
+import { visibleBanners } from '../lib/banners';
 import { localized } from '../lib/format';
 import { setStorefrontMeta } from '../lib/pageMeta';
 import { refresh } from '../lib/storefrontApi';
@@ -9,6 +10,7 @@ import { keepIfSame, recall } from '../lib/storefrontCache';
 import { applyTheme } from '../lib/theme';
 import { applyTracking, captureAttribution } from '../lib/tracking';
 import { useCart } from '../store/cart';
+import BannerStrip from './components/BannerStrip.jsx';
 import CartBar from './components/CartBar.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import CategorySheet from './components/CategorySheet.jsx';
@@ -67,6 +69,7 @@ export default function Menu() {
   const [categories, setCategories] = useState(remembered?.categories || []);
   const [promotions, setPromotions] = useState(remembered?.promotions || []);
   const [settings, setSettings] = useState(remembered?.settings || null);
+  const [banners, setBanners] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(!remembered);
   const [activeId, setActiveId] = useState(remembered?.categories?.[0]?.id || null);
@@ -119,6 +122,10 @@ export default function Menu() {
         refresh('/settings'),
         refresh('/promotions'),
       ]);
+      // Banners are extra: when they cannot load, the menu still opens without them.
+      refresh('/banners')
+        .then((data) => setBanners((current) => keepIfSame(current, data)))
+        .catch(() => {});
       setTenant((current) => keepIfSame(current, tenantData));
       // Repaints the entire UI in this restaurant's palette, and renames the
       // tab and share tags so every storefront is not called "Mdawra".
@@ -291,6 +298,8 @@ export default function Menu() {
         onShare={share}
         onSearch={() => setSearchOpen((value) => !value)}
       />
+
+      <BannerStrip banners={visibleBanners(banners, settings)} lang={lang} />
 
       <OfferStrip promotions={promotions} lang={lang} onApply={applyOffer} appliedCode={promo?.code} />
 
