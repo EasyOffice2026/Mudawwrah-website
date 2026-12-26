@@ -64,8 +64,9 @@ export default function Settings() {
     setSaving(true);
     setSaved(false);
     try {
-      // The open/closed switch saves itself at once; leaving it out here keeps a tab opened earlier from undoing it.
-      const payload = Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'isOpen'));
+      // The open/closed switch and the banners switch save themselves at once; leaving them out here keeps a tab
+      // opened earlier from undoing them.
+      const payload = Object.fromEntries(Object.entries(settings).filter(([key]) => !['isOpen', 'showBanners'].includes(key)));
       const { data } = await api.put('/settings', payload);
       setSettings(data);
       setSaved(true);
