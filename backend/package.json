@@ -42,5 +42,9 @@
   "private": true,
   "prisma": {
     "seed": "node prisma/seed.js"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "deepmerge-ts": "^8.0.0"
   }
 }
