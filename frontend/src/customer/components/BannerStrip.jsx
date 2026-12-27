@@ -10,7 +10,9 @@ export default function BannerStrip({ banners, lang }) {
   const single = banners.length === 1;
 
   return (
-    <div className={`no-scrollbar mt-4 flex gap-3 px-3 pb-1 ${single ? '' : 'snap-x snap-mandatory overflow-x-auto'}`}>
+    // scroll-px-3 makes the snap points respect the side padding, so the first banner lines up with the
+    // header card and the offers instead of snapping flush against the screen edge.
+    <div className={`no-scrollbar mt-4 flex gap-3 px-3 pb-1 ${single ? '' : 'snap-x snap-mandatory scroll-px-3 overflow-x-auto'}`}>
       {banners.map((banner, index) => {
         const title = localized(banner, 'title', lang);
         const link = bannerLink(banner.linkUrl);
