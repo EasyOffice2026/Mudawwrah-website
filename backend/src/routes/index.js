@@ -246,6 +246,10 @@ scoped.put('/settings/payment', requireAdmin, h(payments.saveSettings));
 scoped.delete('/settings/payment', requireAdmin, h(payments.removeSettings));
 // Fees, minimum order, tax and payment methods: owner only (client requirement).
 scoped.put('/settings', requireAdmin, h(settings.update));
+// The team's WhatsApp number and hours: read by the owner and by the WhatsApp bot (its key), saved by the owner.
+// Never part of GET /settings above, which answers anyone.
+scoped.get('/settings/team', reports.botOrOwner, h(settings.getTeam));
+scoped.put('/settings/team', requireAdmin, h(settings.updateTeam));
 
 // Feedback (WhatsApp after-sale ratings)
 router.get('/feedback', requireStaff, h(feedback.list));
