@@ -6,6 +6,7 @@ import BrandingSection from '../components/BrandingSection.jsx';
 import FoodicsSection from '../components/FoodicsSection.jsx';
 import PaymentSection from '../components/PaymentSection.jsx';
 import PickupLocationsSection from '../components/PickupLocationsSection.jsx';
+import TeamAlertsSection from '../components/TeamAlertsSection.jsx';
 
 const TEXT_FIELDS = [
   ['contactPhone', 'Contact phone'],
@@ -135,6 +136,8 @@ export default function Settings() {
       </section>
 
       <PickupLocationsSection />
+
+      <TeamAlertsSection />
 
       <PaymentSection />
 

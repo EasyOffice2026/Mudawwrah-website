@@ -1,6 +1,7 @@
 import { HttpError } from '../middleware/error.js';
 import { prisma } from '../prisma.js';
 import { currentTenant, currentTenantId } from '../tenantContext.js';
+import { TEAM_KEYS, TEAM_SETTINGS, checkTeamSettings, withoutTeamSettings } from './teamSettings.js';
 
 export const DEFAULT_SETTINGS = {
   restaurantNameEn: 'Mdawra',
@@ -66,12 +67,42 @@ const defaultsFor = (tenant) => ({
   ...(tenant ? { restaurantNameEn: tenant.nameEn, restaurantNameAr: tenant.nameAr } : {}),
 });
 
+// The team's number and hours (teamSettings.js) are left out: these settings are answered to anyone.
 export const getAll = async () => {
   const tenantId = currentTenantId();
   const defaults = defaultsFor(currentTenant());
   if (!tenantId) return defaults;
   const rows = await prisma.setting.findMany({ where: { tenantId } });
-  return { ...defaults, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
+  return withoutTeamSettings({ ...defaults, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) });
+};
+
+/** The team's WhatsApp number and hours (owner and bot only, GET /settings/team). */
+export const getTeam = async () => {
+  const tenantId = currentTenantId();
+  if (!tenantId) return { ...TEAM_SETTINGS };
+  const rows = await prisma.setting.findMany({ where: { tenantId, key: { in: TEAM_KEYS } } });
+  return { ...TEAM_SETTINGS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
+};
+
+const upsertAll = (tenantId, entries) =>
+  prisma.$transaction(
+    entries.map(([key, value]) =>
+      prisma.setting.upsert({
+        where: { tenantId_key: { tenantId, key } },
+        update: { value: String(value) },
+        create: { tenantId, key, value: String(value) },
+      }),
+    ),
+  );
+
+/** Saves the team's number and hours, each checked first (teamSettings.js). An empty value clears it. */
+export const updateTeam = async (values) => {
+  const tenantId = currentTenantId();
+  if (!tenantId) throw new HttpError(400, 'No restaurant selected');
+  const checked = checkTeamSettings(values);
+  if (checked.error) throw new HttpError(400, checked.error);
+  await upsertAll(tenantId, Object.entries(checked.values));
+  return getTeam();
 };
 
 /**
@@ -119,15 +150,10 @@ export const updateMany = async (values) => {
   if (!tenantId) throw new HttpError(400, 'No restaurant selected');
   assertTrackingIds(values);
   assertPaymentLinkMinutes(values);
+  // The team's number and hours have their own check and their own place (PUT /settings/team).
+  const team = Object.keys(values).filter((key) => TEAM_KEYS.includes(key));
+  if (team.length) throw new HttpError(400, `${team.join(', ')}: save it under WhatsApp team alerts (PUT /settings/team)`);
   const entries = Object.entries(values).filter(([, value]) => value !== undefined && value !== null);
-  await prisma.$transaction(
-    entries.map(([key, value]) =>
-      prisma.setting.upsert({
-        where: { tenantId_key: { tenantId, key } },
-        update: { value: String(value) },
-        create: { tenantId, key, value: String(value) },
-      }),
-    ),
-  );
+  await upsertAll(tenantId, entries);
   return getAll();
 };
