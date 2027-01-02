@@ -124,3 +124,11 @@ export const requireAdmin = [authenticate, requireRole('ADMIN'), requireTenantAc
  * settings, users, zones and the sales dashboard stay requireStaff/requireAdmin.
  */
 export const requireOrderDesk = [authenticate, requireRole('ADMIN', 'STAFF', 'BRANCH'), requireTenantAccess, requireBranchAccess];
+/**
+ * Reading orders only: the list, the feed, the live connection and one order. The order desk plus the call centre
+ * (CALL_CENTER), which looks orders up for customers but changes nothing: status, refunds, reprints and drivers stay
+ * requireOrderDesk or stricter.
+ */
+export const requireOrderView = [authenticate, requireRole('ADMIN', 'STAFF', 'BRANCH', 'CALL_CENTER'), requireTenantAccess, requireBranchAccess];
+/** The support inbox and its complaints: the owner, staff and the call centre (never branch accounts or drivers). */
+export const requireInbox = [authenticate, requireRole('ADMIN', 'STAFF', 'CALL_CENTER'), requireTenantAccess];

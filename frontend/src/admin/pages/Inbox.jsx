@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { api, apiError } from '../../lib/api';
 import { dateTime } from '../../lib/format';
 import { botPaused, displayPhone, hoursMinutes, replyTimeLeft, senderOf } from '../../lib/inbox';
+import { useAuth } from '../../store/auth';
 import RefundAlerts from '../components/RefundAlerts.jsx';
 
 // The inbox follows new messages while it is open.
@@ -17,12 +18,14 @@ const timeOf = (value, lang) => new Date(value).toLocaleTimeString(lang === 'ar'
  */
 export default function Inbox() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [tab, setTab] = useState('chats');
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-extrabold">{t('admin.inbox.title')}</h1>
       {/* Urgent before any chat: a customer paid for an order that was already cancelled. */}
-      <RefundAlerts />
+      {/* Refund decisions are the owner's and staff's: the call centre does not get them. */}
+      {user?.role === 'CALL_CENTER' ? null : <RefundAlerts />}
       <div className="flex gap-2">
         <button type="button" className={tab === 'chats' ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab('chats')}>
           {t('admin.inbox.chats')}

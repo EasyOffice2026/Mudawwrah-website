@@ -270,7 +270,7 @@ export const userSchema = z.object({
   password: z.string().min(6),
   name: z.string().trim().min(1),
   phone: optionalString,
-  role: z.enum(['ADMIN', 'STAFF', 'BRANCH', 'DRIVER', 'CUSTOMER']).optional(),
+  role: z.enum(['ADMIN', 'STAFF', 'BRANCH', 'DRIVER', 'CUSTOMER', 'CALL_CENTER']).optional(),
   isActive: z.coerce.boolean().optional(),
   /// Required for BRANCH accounts: the branch whose orders they handle. Optional for a DRIVER.
   branchId: z.string().uuid().nullable().optional(),

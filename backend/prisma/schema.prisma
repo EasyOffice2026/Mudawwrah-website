@@ -22,6 +22,8 @@ enum Role {
   /// A delivery driver: their own assigned orders only, from the driver page or app (services/driverService.js).
   DRIVER
   CUSTOMER
+  /// The call centre: the support inbox and complaints, and orders to look up for customers (view only). Nothing else.
+  CALL_CENTER
 }
 
 enum OrderStatus {
