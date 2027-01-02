@@ -36,7 +36,9 @@ import {
   requireAdmin,
   requireCustomer,
   requireDriver,
+  requireInbox,
   requireOrderDesk,
+  requireOrderView,
   requirePlatformAdmin,
   requireStaff,
 } from '../middleware/auth.js';
@@ -147,11 +149,12 @@ scoped.post('/auth/register', loginLimit, h(auth.register));
 scoped.get('/orders/mine', requireCustomer, h(orders.mine));
 scoped.get('/orders/track/:id', h(orders.track));
 // Order desk: owner, staff and branch accounts. Branch accounts see and update only their branch's orders.
-scoped.get('/orders', requireOrderDesk, h(orders.list));
+// Reading (requireOrderView) is open to the call centre too; every change below stays requireOrderDesk or stricter.
+scoped.get('/orders', requireOrderView, h(orders.list));
 // Before /orders/:id, which would otherwise read "feed" as an order id.
-scoped.get('/orders/feed', requireOrderDesk, h(orders.feed));
+scoped.get('/orders/feed', requireOrderView, h(orders.feed));
 // The live connection an open order screen keeps, and which branch screens are connected (owner).
-scoped.get('/orders/stream', requireOrderDesk, orders.stream);
+scoped.get('/orders/stream', requireOrderView, orders.stream);
 scoped.get('/branches/presence', requireStaff, h(presence.branches));
 // Automatic printing. A branch's print station asks for its waiting tickets with a private key (no
 // login to expire on an unattended computer); the order desk lists its stations (a branch account only its own)
@@ -166,7 +169,7 @@ scoped.post('/orders/:id/refund', requireStaff, h(orders.decideRefund));
 // The WhatsApp bot only (its key and the restaurant): cancel an order the customer has not paid. Tap is asked first.
 scoped.post('/orders/:id/cancel-unpaid', cancelUnpaidLimit, h(orders.cancelUnpaid));
 scoped.post('/orders/:id/reprint', requireOrderDesk, h(printing.reprint));
-scoped.get('/orders/:id', requireOrderDesk, h(orders.getById));
+scoped.get('/orders/:id', requireOrderView, h(orders.getById));
 scoped.patch('/orders/:id/status', requireOrderDesk, h(orders.updateStatus));
 
 // Delivery drivers. The order desk gives a delivery to a driver; the driver's page (and the Android app showing it)
@@ -251,15 +254,16 @@ scoped.put('/settings', requireAdmin, h(settings.update));
 router.get('/feedback', requireStaff, h(feedback.list));
 
 // Support inbox (Admin → Inbox): the WhatsApp bot copies its conversations, complaints and "talk to our team"
-// requests here (by the key both share); the call centre and the owner answer customers through the bot.
+// requests here (by the key both share); the call centre (STAFF or CALL_CENTER) and the owner answer customers
+// through the bot.
 scoped.post('/support/log', h(support.log));
-scoped.get('/support/threads', requireStaff, h(support.threads));
-scoped.get('/support/threads/:phone', requireStaff, h(support.thread));
-scoped.post('/support/threads/:phone/reply', requireStaff, h(support.reply));
-scoped.post('/support/threads/:phone/release', requireStaff, h(support.release));
-scoped.post('/support/threads/:phone/done', requireStaff, h(support.done));
-scoped.get('/support/complaints', requireStaff, h(support.complaints));
-scoped.post('/support/complaints/:id/resolve', requireStaff, h(support.resolve));
+scoped.get('/support/threads', requireInbox, h(support.threads));
+scoped.get('/support/threads/:phone', requireInbox, h(support.thread));
+scoped.post('/support/threads/:phone/reply', requireInbox, h(support.reply));
+scoped.post('/support/threads/:phone/release', requireInbox, h(support.release));
+scoped.post('/support/threads/:phone/done', requireInbox, h(support.done));
+scoped.get('/support/complaints', requireInbox, h(support.complaints));
+scoped.post('/support/complaints/:id/resolve', requireInbox, h(support.resolve));
 
 // WhatsApp Cloud API webhook
 router.get('/whatsapp/webhook', whatsapp.verify);

@@ -9,13 +9,14 @@ import { currentTenantSlug, tenantPath } from '../../lib/tenant';
  *
  * `drivers` is the list the order desk may choose from (a branch sees its own and the shared ones). The driver who
  * already has the order is always shown, even if they are no longer on that list. While the order is on its way a
- * link opens the customer's own tracking page, so the desk sees exactly what the customer sees.
+ * link opens the customer's own tracking page, so the desk sees exactly what the customer sees. `readOnly` (the call
+ * centre) shows the driver without the choice, as on a finished order.
  */
-export default function DriverPicker({ order, drivers, onChanged }) {
+export default function DriverPicker({ order, drivers, onChanged, readOnly = false }) {
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const finished = ['DELIVERED', 'CANCELLED'].includes(order.status);
+  const finished = readOnly || ['DELIVERED', 'CANCELLED'].includes(order.status);
   const listed = drivers || [];
   const current = order.driver && !listed.some((d) => d.id === order.driver.id) ? [order.driver] : [];
 

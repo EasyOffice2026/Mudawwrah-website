@@ -6,7 +6,7 @@ import { dateTime, kwd, localized } from '../../lib/format';
 import BranchDevices from '../components/BranchDevices.jsx';
 import DriverSetup from '../components/DriverSetup.jsx';
 
-const ROLES = ['ADMIN', 'STAFF', 'BRANCH', 'DRIVER', 'CUSTOMER'];
+const ROLES = ['ADMIN', 'STAFF', 'CALL_CENTER', 'BRANCH', 'DRIVER', 'CUSTOMER'];
 // A driver may be tied to a branch (optional); a branch account must be.
 const empty = { email: '', password: '', name: '', phone: '', role: 'STAFF', branchId: '', isActive: true };
 
@@ -239,6 +239,7 @@ export default function Users() {
                   </option>
                 ))}
               </select>
+              {form.role === 'CALL_CENTER' ? <p className="mt-1 text-xs text-gray-500">{t('admin.callCenterHint')}</p> : null}
             </div>
             {form.role === 'BRANCH' || form.role === 'DRIVER' ? (
               <div>

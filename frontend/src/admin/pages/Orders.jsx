@@ -33,6 +33,9 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
   // A branch account is confined to its own branch by the server, so it gets
   // no branch filter; the owner and staff can narrow the list to one.
   const canPickBranch = user?.role !== 'BRANCH';
+  // The call centre looks orders up for customers and changes nothing: no status, refund, reprint, printing, Foodics
+  // or driver controls (the server refuses those calls too).
+  const viewOnly = user?.role === 'CALL_CENTER';
   const [branches, setBranches] = useState([]);
   const [filters, setFilters] = useState({ status: '', channel: fixedChannel, branchId: '', from: '', to: '', search: '' });
   const [result, setResult] = useState({ data: [], total: 0, page: 1, pageSize: 20 });
@@ -61,11 +64,12 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
 
   useEffect(() => {
     if (!canPickBranch) return;
+    // The call centre has no branch admin: it filters by the branches customers see.
     api
-      .get('/pickup-locations/all')
+      .get(viewOnly ? '/pickup-locations' : '/pickup-locations/all')
       .then(({ data }) => setBranches(data))
       .catch(() => setBranches([]));
-  }, [canPickBranch]);
+  }, [canPickBranch, viewOnly]);
 
   const detailId = detail?.id;
   const detailIsDelivery = detail?.orderType === 'DELIVERY';
@@ -75,8 +79,8 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
       .then(({ data }) => setDrivers(data))
       .catch(() => setDrivers([]));
   useEffect(() => {
-    if (detailId && detailIsDelivery) loadDrivers();
-  }, [detailId, detailIsDelivery]);
+    if (detailId && detailIsDelivery && !viewOnly) loadDrivers();
+  }, [detailId, detailIsDelivery, viewOnly]);
 
   const lang = i18n.language;
   const statusLabel = (status) => t(`admin.statuses.${status}`, status);
@@ -206,7 +210,7 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
         </div>
       </div>
 
-      <RefundAlerts refreshKey={feed?.version} onDecided={() => load()} />
+      {viewOnly ? null : <RefundAlerts refreshKey={feed?.version} onDecided={() => load()} />}
 
       <div
         className={`card grid gap-3 ${
@@ -317,13 +321,17 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                   </span>
                 </td>
                 <td className="py-2">
-                  <select className="input py-1 text-xs" value={order.status} onChange={(e) => requestStatus(order, e.target.value)}>
-                    {statusesFor(order).map((status) => (
-                      <option key={status} value={status}>
-                        {statusLabel(status)}
-                      </option>
-                    ))}
-                  </select>
+                  {viewOnly ? (
+                    <span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700">{statusLabel(order.status)}</span>
+                  ) : (
+                    <select className="input py-1 text-xs" value={order.status} onChange={(e) => requestStatus(order, e.target.value)}>
+                      {statusesFor(order).map((status) => (
+                        <option key={status} value={status}>
+                          {statusLabel(status)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </td>
                 <td className="py-2 text-end font-semibold">{kwd(order.total)}</td>
                 <td className="py-2 text-end">
@@ -378,13 +386,13 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                         : t('admin.refunds.paidThenCancelled')}
                     {detail.refundNote ? ` · ${detail.refundNote}` : ''}
                   </p>
-                  <RefundButtons
+                  {viewOnly ? null : <RefundButtons
                     order={detail}
                     onDone={(data) => {
                       setDetail(data);
                       load();
                     }}
-                  />
+                  />}
                 </div>
               ) : null}
               {detail.cancelReason ? (
@@ -413,9 +421,11 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                   ) : (
                     <>
                       <span className="text-red-600">{detail.foodicsError}</span>{' '}
-                      <button type="button" className="text-brand underline" onClick={() => pushToFoodics(detail.id)}>
-                        Retry
-                      </button>
+                      {viewOnly ? null : (
+                        <button type="button" className="text-brand underline" onClick={() => pushToFoodics(detail.id)}>
+                          Retry
+                        </button>
+                      )}
                     </>
                   )}
                 </p>
@@ -488,6 +498,7 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                 <DriverPicker
                   order={detail}
                   drivers={drivers}
+                  readOnly={viewOnly}
                   onChanged={(data) => {
                     setDetail((current) => (current?.id === data.id ? data : current));
                     load();
@@ -523,6 +534,12 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
               {Number(detail.tip) > 0 ? <Row label={t('checkout.tipTitle')} value={kwd(detail.tip)} /> : null}
               <Row label={t('cart.total')} value={kwd(detail.total)} bold />
             </div>
+            {viewOnly ? (
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white">{statusLabel(detail.status)}</span>
+                <span className="text-xs text-gray-500">{t('admin.viewOnly')}</span>
+              </p>
+            ) : (
             <div className="flex flex-wrap items-center gap-2">
               {statusesFor(detail).map((status) => (
                 <button
@@ -547,6 +564,7 @@ export default function Orders({ channel: fixedChannel = '' } = {}) {
                 </button>
               </span>
             </div>
+            )}
           </div>
         ) : null}
       </Modal>

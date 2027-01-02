@@ -512,12 +512,15 @@
       "DELIVERED": "Delivered",
       "CANCELLED": "Cancelled"
     },
+    "callCenterHint": "Inbox, complaints and orders only. Orders are view only: no status change, refund, reprint or driver change.",
+    "viewOnly": "View only",
     "roles": {
       "ADMIN": "Owner (admin)",
       "STAFF": "Staff",
       "BRANCH": "Branch staff",
       "CUSTOMER": "Customer",
-      "DRIVER": "Driver"
+      "DRIVER": "Driver",
+      "CALL_CENTER": "Call centre"
     },
     "days": {
       "0": "Sun",

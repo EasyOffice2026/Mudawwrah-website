@@ -9,7 +9,7 @@ import BuildLabel from '../components/BuildLabel.jsx';
 import { NotificationBell, OrderFeedProvider, SoundOffScreen, useOrderFeed, WaitingBanner } from './OrderFeed.jsx';
 import UpdateBanner from './UpdateBanner.jsx';
 // The sidebar and who sees each page (navLinks.js, where the tests can read it).
-import { linksFor } from './navLinks.js';
+import { CALL_CENTER_HOME, canOpen, linksFor } from './navLinks.js';
 
 /** Unread new orders on the Orders link, so the sidebar alone shows something came in. */
 const UnseenCount = () => {
@@ -62,6 +62,11 @@ export default function AdminLayout() {
   if (!user) return <Navigate to={`/r/${slug}/admin/login`} replace state={{ from: location.pathname }} />;
 
   const base = `/r/${slug}/admin`;
+  // The call centre opens its own pages only (inbox, orders, WhatsApp orders): any other page, typed in or left in
+  // the address bar, goes to its inbox before that page mounts and asks the server for anything. The server refuses
+  // those calls too, so this is never the only guard.
+  const page = location.pathname.startsWith(base) ? location.pathname.slice(base.length).split('/').filter(Boolean)[0] || '' : '';
+  if (user.role === 'CALL_CENTER' && !canOpen(user.role, page)) return <Navigate to={`${base}/${CALL_CENTER_HOME}`} replace />;
 
   return (
     <OrderFeedProvider slug={slug} user={user}>
